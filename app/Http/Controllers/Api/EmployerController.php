@@ -202,6 +202,11 @@ class EmployerController extends Controller
             // Partial API updates must also respect dates already stored on the contract.
             $start = $this->parseContractDate((string) $request->input('start_date', $application->start_date));
             $end = $this->parseContractDate((string) $request->input('end_date', $application->end_date));
+            if ($start && $start->format('Y-m-d') <= now('Asia/Manila')->toDateString()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'start_date' => 'The contract start date must be tomorrow or later.',
+                ]);
+            }
             if ($start && $end && $end < $start) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'end_date' => 'The end date cannot be earlier than the start date.',

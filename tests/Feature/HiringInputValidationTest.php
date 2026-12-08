@@ -15,6 +15,7 @@ class HiringInputValidationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-10-14 12:00:00', 'Asia/Manila'));
         config(['database.default' => 'sqlite', 'database.connections.sqlite.url' => null, 'database.connections.sqlite.database' => ':memory:']);
         Schema::create('available_jobs', function (Blueprint $table) {
             $table->id(); $table->unsignedBigInteger('user_id');
@@ -34,6 +35,37 @@ class HiringInputValidationTest extends TestCase
         $user = new User;
         $user->id = $id; $user->role = $role;
         Sanctum::actingAs($user);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->travelBack();
+        parent::tearDown();
+    }
+
+    public function test_both_hirer_roles_require_tomorrow_or_later_in_philippine_time(): void
+    {
+        // Manila is already October 14 while UTC is still October 13.
+        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-10-14 00:30:00', 'Asia/Manila'));
+        foreach (['employer', 'household'] as $role) {
+            $this->login($role);
+            foreach (['October 13, 2026', '2026-10-14'] as $date) {
+                $this->putJson('/api/employer/applications/27/status', $this->payload(['start_date' => $date]))
+                    ->assertUnprocessable()->assertJsonValidationErrors('start_date');
+                $this->assertDatabaseHas('job_applications', ['id' => 27, 'status' => 'viewed', 'hired_at' => null]);
+            }
+            $this->putJson('/api/employer/applications/27/status', $this->payload())
+                ->assertOk()->assertJsonPath('application.start_date', 'October 15, 2026');
+            DB::table('job_applications')->where('id', 27)->update(['status' => 'viewed', 'hired_at' => null]);
+        }
+    }
+
+    public function test_partial_acceptance_cannot_reuse_a_start_date_that_is_now_today(): void
+    {
+        DB::table('job_applications')->where('id', 27)->update(['start_date' => 'October 14, 2026']);
+        $this->putJson('/api/employer/applications/27/status', ['status' => 'accepted'])
+            ->assertUnprocessable()->assertJsonValidationErrors('start_date');
+        $this->assertDatabaseHas('job_applications', ['id' => 27, 'status' => 'viewed', 'hired_at' => null]);
     }
 
     private function payload(array $overrides = []): array
