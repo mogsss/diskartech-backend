@@ -47,6 +47,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
             'port' => $request->isSecure() ? 443 : $request->getPort(),
             'tls' => $request->isSecure(),
             'path' => '/realtime',
+            'topics' => ['applications', 'jobs', 'profile'],
         ])->header('Cache-Control', 'no-store, private');
     });
 
@@ -54,12 +55,13 @@ Route::middleware(['auth:sanctum'])->group(function () {
         abort_unless(config('broadcasting.application_updates'), 403);
         $request->validate([
             'socket_id' => ['required', 'string', 'regex:/^\d+\.\d+$/'],
-            'channel_name' => ['required', 'string', 'regex:/^private-application-updates\.\d+$/'],
+            'channel_name' => ['required', 'string', 'regex:/^(private-application-updates\.\d+|private-job-feed)$/'],
         ]);
         \Illuminate\Support\Facades\Broadcast::connection('reverb')->channel('application-updates.{userId}', function ($user, $userId) {
             return in_array($user->role, ['student', 'employer', 'household'], true)
                 && (string) $user->id === (string) $userId;
         }, ['guards' => ['sanctum']]);
+        \Illuminate\Support\Facades\Broadcast::connection('reverb')->channel('job-feed', fn ($user) => $user->role === 'student', ['guards' => ['sanctum']]);
         return \Illuminate\Support\Facades\Broadcast::connection('reverb')->auth($request);
     })->middleware('throttle:60,1');
 

@@ -54,6 +54,8 @@ class EmployerController extends Controller
             ]);
         }
 
+        app(\App\Services\ResourceUpdates::class)->publish('profile', [(int) $user->id]);
+
         // Buong URL pa rin ang ibabato sa JSON response para sa mobile app
         $url = $storage->url($path);
 

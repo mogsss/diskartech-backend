@@ -25,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         \App\Models\JobApplication::observe(\App\Observers\JobApplicationObserver::class);
+        foreach ([\App\Models\Jobs::class, \App\Models\Student::class, \App\Models\Employer::class, \App\Models\Household::class, \App\Models\User::class] as $model) {
+            $model::observe(\App\Observers\RealtimeResourceObserver::class);
+        }
         $retryResponse = static function (Request $request, array $headers) {
             $seconds = max(1, (int) ($headers['Retry-After'] ?? 60));
 

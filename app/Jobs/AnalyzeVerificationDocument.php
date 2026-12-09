@@ -151,9 +151,10 @@ class AnalyzeVerificationDocument implements ShouldQueue, ShouldBeUnique
             $remarks = is_string($parsedAi['remarks'] ?? null) ? PlainTextInput::normalize($parsedAi['remarks']) : '';
             if ($remarks === '' || PlainTextInput::containsMarkup($remarks)) $remarks = 'Document analysis completed.';
             // A re-upload during the network request must not receive stale results.
-            $profile->newQuery()->whereKey($profile->id)->where($documentField, $this->path)->whereNull($validField)->update([
+            $updated = $profile->newQuery()->whereKey($profile->id)->where($documentField, $this->path)->whereNull($validField)->update([
                 $validField => $parsedAi['is_valid'], $remarksField => mb_substr($remarks, 0, 255),
             ]);
+            if ($updated) app(\App\Services\ResourceUpdates::class)->publish('profile', [(int) $profile->user_id]);
             Log::info("AnalyzeVerificationDocument: Finished analyzing {$this->type} for {$profileClass} #{$profileId}");
 
         } catch (\Throwable $e) {
