@@ -342,6 +342,10 @@ class JobMatchingController extends Controller
     // Kunin ang mga malalapit na trabaho batay sa location (3km radius) gamit ang Haversine Model Scope
     public function getNearbyJobs(Request $request)
     {
+        $request->validate([
+            'latitude' => ['required_with:longitude', 'numeric', 'between:-90,90'],
+            'longitude' => ['required_with:latitude', 'numeric', 'between:-180,180'],
+        ]);
         $user = $request->user();
         $student = Student::where('user_id', $user->id)->first();
 
@@ -349,10 +353,11 @@ class JobMatchingController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Student profile not found'], 404);
         }
 
-        $studentLat = $student->latitude ?? null;
-        $studentLong = $student->longitude ?? null;
+        $phoneLocation = $request->has('latitude') && $request->has('longitude');
+        $studentLat = $phoneLocation ? (float) $request->input('latitude') : $student->latitude;
+        $studentLong = $phoneLocation ? (float) $request->input('longitude') : $student->longitude;
 
-        if (!$studentLat || !$studentLong) {
+        if (!is_numeric($studentLat) || !is_numeric($studentLong) || abs((float) $studentLat) > 90 || abs((float) $studentLong) > 180) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Student location is not set in your profile.'
@@ -374,6 +379,7 @@ class JobMatchingController extends Controller
 
         return response()->json([
             'status' => 'success',
+            'location_source' => $phoneLocation ? 'phone' : 'profile',
             'count' => $nearbyJobs->count(),
             'jobs' => $nearbyJobs,
         ], 200);

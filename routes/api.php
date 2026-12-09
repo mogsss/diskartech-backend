@@ -120,6 +120,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::post('/student/update-skills', [StudentController::class, 'updateSkills']);
     Route::post('/student/upload-doc', [StudentController::class, 'uploadStudentDoc'])->middleware('throttle:profile-uploads');
     Route::get('/student/nearby-jobs', [JobMatchingController::class, 'getNearbyJobs']);
+    Route::post('/student/nearby-jobs', [JobMatchingController::class, 'getNearbyJobs']);
     Route::get('/student/all-jobs', [StudentController::class, 'getAllJobs']);
     Route::get('/student/applications', [StudentController::class, 'myApplications']);
     Route::get('/student/applications/{id}', [JobApplicationController::class, 'getApplicationDetails']);
