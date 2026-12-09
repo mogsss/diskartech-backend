@@ -129,6 +129,7 @@ class EmployerController extends Controller
             $this->applicationsFor($userId)->whereKey($applicationId)->where('status', 'pending')->update(['status' => 'viewed']);
             $application = $query->first();
             abort_unless($application, 404, 'Application not found');
+            app(\App\Services\ApplicationUpdates::class)->publish($application);
         }
 
         return response()->json([

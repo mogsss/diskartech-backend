@@ -62,5 +62,11 @@ php artisan view:cache || true
 # Retry profile-file removal independently of the mobile request and provider outages.
 (while true; do php artisan accounts:cleanup-files --limit=25; sleep 300; done) &
 
+# Keep the local WebSocket process alive independently of Apache and queue workers.
+# Laravel configuration retains the flag so delivery can be disabled with a Render env override.
+if [ "${REVERB_START_LOCAL:-false}" = "true" ]; then
+  (while true; do php artisan reverb:start --host=127.0.0.1 --port=8080 --no-interaction; sleep 5; done) &
+fi
+
 # Start Apache in the foreground
 exec apache2-foreground

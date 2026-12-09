@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y \
 RUN docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip
 
 # Enable Apache mod_rewrite
-RUN a2enmod rewrite
+RUN a2enmod rewrite proxy proxy_http proxy_wstunnel
 
 # Configure Apache DocumentRoot to point to Laravel's public directory
 ENV APACHE_DOCUMENT_ROOT /var/www/html/public
@@ -41,6 +41,10 @@ WORKDIR /var/www/html
 # Copy application files
 COPY . .
 
+# Reuse Render's existing public port for WebSockets and ordinary API requests.
+COPY docker/reverb-proxy.conf /etc/apache2/conf-available/diskartech-realtime.conf
+RUN a2enconf diskartech-realtime
+
 # Install PHP dependencies
 RUN composer install --no-dev --optimize-autoloader --no-interaction
 
@@ -52,6 +56,8 @@ RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cac
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
+ENV APPLICATION_REALTIME_ENABLED=true
+ENV REVERB_START_LOCAL=true
 ENV PORT=80
 EXPOSE 80
 
