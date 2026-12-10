@@ -124,7 +124,12 @@ class AdminDomainTest extends TestCase
             $this->assertEmpty($cookie->getDomain(), 'Admin cookies stay on the admin hostname.');
             $this->assertTrue($cookie->isSecure());
         }
-        $this->get('https://admin.diskartech.world/admin/settings')->assertOk();
+        $this->get('https://admin.diskartech.world/admin/settings')
+            ->assertRedirect('https://admin.diskartech.world/admin/announcements');
+        $this->get('https://admin.diskartech.world/admin/announcements')->assertOk()
+            ->assertViewIs('admin.announcements')
+            ->assertSee('Create announcement')->assertSee('Notification preview')
+            ->assertSee('Preview only')->assertDontSee('System maintenance mode');
         $this->get('https://admin.diskartech.world/')
             ->assertRedirect('https://admin.diskartech.world/admin/dashboard');
         $this->get('https://admin.diskartech.world/admin/login')

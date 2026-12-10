@@ -57,9 +57,8 @@ Route::middleware(['auth:admin', EnsureSingleAdminSession::class])->group(functi
     // Communications & Messages Moderation Route
     Route::get('/admin/messages', [MessageController::class, 'index'])->name('admin.messages');
 
-    Route::get('/admin/settings', function () {
-        return view('admin.settings');
-    })->name('admin.settings');
+    Route::view('/admin/announcements', 'admin.announcements')->name('admin.announcements');
+    Route::get('/admin/settings', fn () => to_route('admin.announcements'))->name('admin.settings');
 
     // Logout Route
     Route::post('/admin/logout', [AuthController::class, 'logout'])->name('admin.logout');
