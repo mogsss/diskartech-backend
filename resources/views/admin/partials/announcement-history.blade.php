@@ -6,7 +6,7 @@
         </div>
         <h5 class="mt-3 break-words text-sm font-bold text-slate-900">{{ $announcement->title }}</h5>
         <p class="mt-1 whitespace-pre-wrap break-words text-xs leading-6 text-slate-600">{{ $announcement->message }}</p>
-        <p class="mt-3 text-[11px] font-medium text-slate-500">Published · All users</p>
+        <p class="mt-3 text-[11px] font-medium text-slate-500">-ADMIN</p>
     </article>
 @empty
     <div class="px-5 py-10 text-center">
