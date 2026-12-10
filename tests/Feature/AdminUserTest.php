@@ -19,6 +19,7 @@ class AdminUserTest extends TestCase
         foreach (['students' => ['student_name', 'student_school_name', 'course', 'year_level', 'contact_number'], 'employers' => ['hirer_name', 'employer_name', 'business_type', 'contact_number'], 'households' => ['household_name', 'cp_number']] as $name => $fields) {
             Schema::create($name, function (Blueprint $table) use ($fields) {
                 $table->id(); $table->unsignedBigInteger('user_id');
+                $table->string('avatar')->nullable(); $table->string('profile_picture')->nullable();
                 foreach ($fields as $field) $table->string($field)->nullable();
                 $table->boolean('isVerified')->nullable()->default(false);
                 $table->text('location')->nullable(); $table->text('detailed_address')->nullable();
@@ -41,6 +42,39 @@ class AdminUserTest extends TestCase
             },
         ]);
         return $id;
+    }
+
+    public function test_profile_photos_are_resolved_and_rendered_for_all_account_types(): void
+    {
+        $photos = [
+            'student' => 'https://res.cloudinary.com/test/image/upload/student.jpg',
+            'employer' => 'employers/avatar/business.jpg',
+            'household' => 'https://lh3.googleusercontent.com/test-photo',
+        ];
+        $ids = [];
+        foreach ($photos as $role => $photo) {
+            $ids[$role] = $this->account($role);
+            DB::table($role.'s')->where('user_id', $ids[$role])->update(['avatar' => $photo]);
+        }
+        $response = $this->get('/admin/users')->assertOk();
+        foreach ($photos as $role => $photo) {
+            $expected = app(\App\Services\UploadStorage::class)->url($photo);
+            $this->assertSame($expected, $response->viewData('users')->firstWhere('id', $ids[$role])->admin_details['avatarUrl']);
+            $response->assertSee('src="'.$expected.'"', false);
+        }
+    }
+
+    public function test_missing_or_invalid_photos_keep_initials_and_legacy_photos_are_supported(): void
+    {
+        $missing = $this->account(); $invalid = $this->account('employer'); $legacy = $this->account('household');
+        DB::table('employers')->where('user_id', $invalid)->update(['avatar' => '../private/photo.jpg']);
+        DB::table('households')->where('user_id', $legacy)->update(['profile_picture' => 'household/avatar/legacy.jpg']);
+        $response = $this->get('/admin/users')->assertOk();
+        $users = $response->viewData('users');
+        $this->assertNull($users->firstWhere('id', $missing)->admin_details['avatarUrl']);
+        $this->assertNull($users->firstWhere('id', $invalid)->admin_details['avatarUrl']);
+        $this->assertSame(app(\App\Services\UploadStorage::class)->url('household/avatar/legacy.jpg'), $users->firstWhere('id', $legacy)->admin_details['avatarUrl']);
+        $response->assertDontSee('../private/photo.jpg', false)->assertSee('x-on:error="imageFailed = true"', false);
     }
 
     public function test_real_totals_correct_labels_and_newest_order(): void

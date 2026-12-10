@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AccountDeletion;
+use App\Services\UploadStorage;
 use App\Support\PlainTextInput;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -75,6 +76,7 @@ class UserController extends Controller
             }
             $user->setAttribute('admin_details', [
                 'id' => $user->id, 'name' => $name, 'role' => ucfirst($user->role),
+                'avatarUrl' => $this->avatarUrl($profile?->avatar ?: $profile?->profile_picture),
                 'verified' => (bool) $profile?->isVerified, 'hasProfile' => $profile !== null,
                 'joined' => $user->created_at?->timezone('Asia/Manila')->format('M j, Y · g:i A').' PHT',
                 'reference' => match ($user->role) { 'student' => $profile?->student_school_name, 'employer' => $profile?->employer_name, default => null },
@@ -117,6 +119,12 @@ class UserController extends Controller
         $request->session()->flash('success', $message);
         if ($request->expectsJson()) return response()->json(['message' => $message]);
         return to_route('admin.users');
+    }
+
+    private function avatarUrl(?string $path): ?string
+    {
+        try { return app(UploadStorage::class)->url($path); }
+        catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception) { return null; }
     }
 
     private function filterVerification(Builder $query, bool $verified): Builder

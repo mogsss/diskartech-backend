@@ -59,7 +59,12 @@
                             @php($details = $user->admin_details)
                             <tr data-user-id="{{ $user->id }}" class="hover:bg-stone-50/60">
                                 <td class="px-5 py-5"><div class="flex items-center gap-3">
-                                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-sm font-bold text-red-700">{{ mb_strtoupper(mb_substr($details['name'], 0, 1)) }}</span>
+                                    <div x-data="{ imageFailed: false }" class="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-red-50 text-sm font-bold text-red-700">
+                                        <span aria-hidden="true">{{ mb_strtoupper(mb_substr($details['name'], 0, 1)) }}</span>
+                                        @if($details['avatarUrl'])
+                                            <img src="{{ $details['avatarUrl'] }}" alt="{{ $details['name'] }} profile photo" loading="lazy" decoding="async" x-show="!imageFailed" x-on:error="imageFailed = true" class="absolute inset-0 h-full w-full object-cover">
+                                        @endif
+                                    </div>
                                     <div class="max-w-[320px]"><p class="break-words font-semibold text-slate-900">{{ $details['name'] }}</p>@if($details['reference'])<p class="mt-1 break-words text-xs text-slate-500">{{ $details['reference'] }}</p>@endif<p class="mt-1 break-all text-xs text-slate-400">{{ $user->email }}</p></div>
                                 </div></td>
                                 <td class="px-4 py-5 text-slate-600">{{ $details['role'] }}</td>
@@ -84,7 +89,18 @@
                 <div x-ref="userBody" class="min-h-0 overflow-y-auto overscroll-contain p-5 sm:p-6">
                     <template x-if="selected && !deleteMode">
                         <div>
-                            <div class="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-stone-50 p-4"><div class="min-w-0"><h3 class="break-words text-lg font-bold text-slate-900" x-text="selected.name"></h3><p class="mt-2 text-xs text-slate-500"><span x-text="selected.role"></span> · #<span x-text="selected.id"></span></p></div><span class="rounded-lg px-2.5 py-1 text-xs font-semibold" :class="selected.verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'" x-text="selected.verified ? 'Verified' : 'Unverified'"></span></div>
+                            <div class="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-stone-50 p-4">
+                                <div class="flex min-w-0 flex-1 items-center gap-3">
+                                    <div x-data="{ imageFailed: false }" x-effect="imageFailed = !selected.avatarUrl" class="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-red-50 text-lg font-bold text-red-700">
+                                        <span aria-hidden="true" x-text="selected.name.slice(0, 1).toUpperCase()"></span>
+                                        <template x-if="selected.avatarUrl">
+                                            <img :src="selected.avatarUrl" :alt="selected.name + ' profile photo'" x-show="!imageFailed" x-on:error="imageFailed = true" class="absolute inset-0 h-full w-full object-cover">
+                                        </template>
+                                    </div>
+                                    <div class="min-w-0"><h3 class="break-words text-lg font-bold text-slate-900" x-text="selected.name"></h3><p class="mt-2 text-xs text-slate-500"><span x-text="selected.role"></span> · #<span x-text="selected.id"></span></p></div>
+                                </div>
+                                <span class="rounded-lg px-2.5 py-1 text-xs font-semibold" :class="selected.verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'" x-text="selected.verified ? 'Verified' : 'Unverified'"></span>
+                            </div>
                             <p x-show="!selected.hasProfile" class="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-3 text-sm text-amber-800">This account has not completed its profile yet.</p>
                             <dl class="mt-6 grid gap-5 sm:grid-cols-2">
                                 <template x-for="field in selected.fields" :key="field.label"><div :class="field.label === 'Address' ? 'sm:col-span-2' : ''"><dt class="text-xs font-semibold text-slate-500" x-text="field.label"></dt><dd class="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800" x-text="field.value"></dd></div></template>
