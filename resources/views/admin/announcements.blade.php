@@ -1,15 +1,41 @@
 <x-admin-layout>
     @push('header-title') Announcements @endpush
 
-    <div x-data="{ title: '', message: '', category: 'General announcement' }" class="space-y-6">
+    <div x-data="{
+        title: @js(old('title', '')), message: @js(old('message', '')),
+        category: @js(old('category', 'General announcement')), publishing: false,
+        historyBusy: false, historyAgain: false, historyError: false,
+        init() { this.stopRealtime = window.adminRealtime.subscribe(['announcements'], () => this.refreshHistory()); },
+        destroy() { this.stopRealtime?.(); },
+        async refreshHistory() {
+            if (this.historyBusy) { this.historyAgain = true; return; }
+            this.historyBusy = true;
+            try {
+                const response = await fetch(@js(route('admin.announcements.history', ['page' => request('page', 1)])), { headers: { Accept: 'application/json' } });
+                if (!response.ok) throw new Error('History unavailable');
+                this.$refs.history.innerHTML = (await response.json()).html;
+                this.historyError = false;
+            } catch { this.historyError = true; }
+            finally {
+                this.historyBusy = false;
+                if (this.historyAgain) { this.historyAgain = false; this.refreshHistory(); }
+            }
+        }
+    }" class="space-y-6">
+        @if(session('success'))
+            <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{{ session('success') }}</div>
+        @endif
+        @if($errors->any())
+            <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{{ $errors->first() }}</div>
+        @endif
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
                 <h3 class="text-lg font-bold tracking-tight text-slate-900">Keep your community informed</h3>
                 <p class="mt-1 text-sm text-slate-500">Prepare important updates for students, employers, and households.</p>
             </div>
-            <span class="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
-                <span class="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
-                Preview only
+            <span class="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">
+                <span class="h-1.5 w-1.5 rounded-full bg-red-700" aria-hidden="true"></span>
+                All users
             </span>
         </div>
 
@@ -19,11 +45,14 @@
                     <h4 id="compose-heading" class="text-sm font-bold text-slate-900">Create announcement</h4>
                     <p class="mt-1 text-xs leading-5 text-slate-500">Share news, service updates, or a scheduled maintenance advisory.</p>
                 </div>
+                <form method="POST" action="{{ route('admin.announcements.store') }}" @submit="if (publishing || !window.confirm('Publish this announcement to all users?')) { $event.preventDefault(); } else { publishing = true; }">
+                @csrf
+                <input type="hidden" name="request_key" value="{{ old('request_key', $requestKey) }}">
                 <div class="space-y-5 p-5 sm:p-6">
                     <div class="grid gap-5 sm:grid-cols-2">
                         <div>
                             <label for="announcement-category" class="mb-2 block text-xs font-semibold text-slate-600">Announcement type</label>
-                            <select id="announcement-category" x-model="category" class="min-h-[44px] w-full rounded-xl border border-stone-200 bg-stone-50 px-3 text-sm text-slate-700 focus:outline-red-700">
+                            <select id="announcement-category" name="category" x-model="category" class="min-h-[44px] w-full rounded-xl border border-stone-200 bg-stone-50 px-3 text-sm text-slate-700 focus:outline-red-700">
                                 <option>General announcement</option>
                                 <option>Service update</option>
                                 <option>Maintenance advisory</option>
@@ -39,23 +68,24 @@
                     </div>
                     <div>
                         <label for="announcement-title" class="mb-2 block text-xs font-semibold text-slate-600">Title</label>
-                        <input id="announcement-title" type="text" x-model="title" maxlength="100" placeholder="e.g. Scheduled maintenance this Sunday" class="min-h-[44px] w-full rounded-xl border border-stone-200 bg-stone-50 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-red-700">
+                        <input id="announcement-title" name="title" type="text" required x-model="title" maxlength="100" placeholder="e.g. Scheduled maintenance this Sunday" class="min-h-[44px] w-full rounded-xl border border-stone-200 bg-stone-50 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-red-700">
                         <p class="mt-1.5 text-right text-xs tabular-nums text-slate-400"><span x-text="title.length">0</span>/100</p>
                     </div>
                     <div>
                         <label for="announcement-message" class="mb-2 block text-xs font-semibold text-slate-600">Message</label>
-                        <textarea id="announcement-message" x-model="message" maxlength="1000" rows="7" placeholder="Write your announcement. Include what users need to know and any important dates or next steps." class="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 px-3 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-red-700"></textarea>
+                        <textarea id="announcement-message" name="message" required x-model="message" maxlength="1000" rows="7" placeholder="Write your announcement. Include what users need to know and any important dates or next steps." class="w-full resize-y rounded-xl border border-stone-200 bg-stone-50 px-3 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-red-700"></textarea>
                         <p class="mt-1.5 text-right text-xs tabular-nums text-slate-400"><span x-text="message.length">0</span>/1,000</p>
                     </div>
                     <div class="rounded-xl border border-stone-200 bg-stone-50 p-4">
                         <p class="text-xs font-semibold text-slate-700">Announcement delivery</p>
-                        <p id="delivery-note" class="mt-1 text-xs leading-5 text-slate-500">Publishing and user notifications are not available yet. You can compose and preview here; your text is not saved.</p>
+                        <p id="delivery-note" class="mt-1 text-xs leading-5 text-slate-500">Published announcements appear in every user's notifications. Device alerts are sent to registered devices with notifications enabled.</p>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-end gap-3 border-t border-stone-100 p-5 sm:px-6">
                     <button type="button" @click="title = ''; message = ''; category = 'General announcement'" :disabled="!title && !message && category === 'General announcement'" class="min-h-[44px] rounded-xl border border-stone-200 bg-white px-4 text-xs font-semibold text-slate-600 transition hover:bg-stone-50 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-50">Clear</button>
-                    <button type="button" disabled aria-describedby="delivery-note" class="min-h-[44px] cursor-not-allowed rounded-xl bg-red-700 px-5 text-xs font-semibold text-white opacity-50">Publish announcement</button>
+                    <button type="submit" :disabled="publishing || !title.trim() || !message.trim()" aria-describedby="delivery-note" class="min-h-[44px] rounded-xl bg-red-700 px-5 text-xs font-semibold text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50" x-text="publishing ? 'Publishing...' : 'Publish announcement'">Publish announcement</button>
                 </div>
+                </form>
             </section>
 
             <aside aria-labelledby="preview-heading" class="min-w-0 space-y-4">
@@ -92,13 +122,8 @@
             <div class="border-b border-stone-100 px-5 py-4 sm:px-6">
                 <h4 id="recent-heading" class="text-sm font-bold text-slate-900">Announcement history</h4>
             </div>
-            <div class="px-5 py-10 text-center">
-                <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-stone-100 text-slate-400">
-                    <svg class="h-5 w-5" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7h8m-8 5h8m-8 5h5M5 3h14a1 1 0 011 1v16a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1z"/></svg>
-                </div>
-                <p class="mt-3 text-sm font-semibold text-slate-700">No announcement history to display</p>
-                <p class="mx-auto mt-1 max-w-sm text-xs leading-6 text-slate-500">Published announcements will appear here once publishing is available.</p>
-            </div>
+            <button type="button" x-cloak x-show="historyError" @click="refreshHistory()" class="m-5 text-xs font-semibold text-red-700">Could not refresh history. Tap to retry.</button>
+            <div x-ref="history">@include('admin.partials.announcement-history')</div>
         </section>
     </div>
 </x-admin-layout>

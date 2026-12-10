@@ -120,7 +120,7 @@ class ChangePasswordTest extends TestCase
                 $response = $this->postJson('/api/register/'.$role, [
                     'first_name' => 'Test', 'last_name' => 'Account', 'email' => $email,
                     'password' => self::ORIGINAL, 'phone' => '09123456789',
-                    'school_name' => 'Test School', 'course' => 'BSIT', 'year_level' => '4th Year',
+                    'school_name' => 'Test School', 'course' => 'BSIT', 'year_level' => '4th Year', 'age' => 20,
                     'business_name' => 'Test Business', 'business_type' => 'Services', 'registered_with_google' => $google,
                 ])->assertCreated()->assertJsonPath('user.registered_with_google', $google);
                 $user = User::where('email', $email)->firstOrFail();

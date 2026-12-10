@@ -52,12 +52,17 @@ php artisan migrate --path=database/migrations/2026_10_20_120000_create_admin_us
 # Exact weekly hours and contract snapshots must exist before schedule writes/hiring.
 php artisan migrate --path=database/migrations/2026_10_20_180000_create_weekly_schedule_slots.php --force --no-interaction
 
+php artisan migrate --path=database/migrations/2026_12_10_120000_create_announcements_and_push_devices.php --force --no-interaction
+
 php artisan config:cache || true
 php artisan route:cache || true
 php artisan view:cache || true
 
 # Start background queue worker loop for automated background tasks and AI analysis
 (while true; do php artisan queue:work --sleep=3 --tries=3 --max-time=3600; sleep 5; done) &
+
+# Announcement delivery uses a durable queue independently of AI processing.
+(while true; do php artisan queue:work database --queue=announcements --sleep=3 --tries=3 --max-time=3600; sleep 5; done) &
 
 # Retry profile-file removal independently of the mobile request and provider outages.
 (while true; do php artisan accounts:cleanup-files --limit=25; sleep 300; done) &

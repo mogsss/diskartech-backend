@@ -39,6 +39,8 @@ Route::post('/password/reset', [\App\Http\Controllers\Api\PasswordResetControlle
 Route::post('/payments/paymongo/webhook', [\App\Http\Controllers\Api\SubscriptionController::class, 'webhook'])->middleware('throttle:120,1,paymongo-webhook:');
 
 Route::middleware(['auth:sanctum'])->group(function () {
+    Route::get('/announcements', [\App\Http\Controllers\Api\AnnouncementController::class, 'index']);
+    Route::match(['post', 'delete'], '/push-devices', [\App\Http\Controllers\Api\AnnouncementController::class, 'device'])->middleware('throttle:30,1');
     Route::get('/realtime/config', function (\Illuminate\Http\Request $request) {
         return response()->json([
             'enabled' => (bool) config('broadcasting.application_updates'),
@@ -47,7 +49,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
             'port' => $request->isSecure() ? 443 : $request->getPort(),
             'tls' => $request->isSecure(),
             'path' => '/realtime',
-            'topics' => ['applications', 'jobs', 'profile'],
+            'topics' => ['applications', 'jobs', 'profile', 'announcements'],
         ])->header('Cache-Control', 'no-store, private');
     });
 
@@ -55,13 +57,14 @@ Route::middleware(['auth:sanctum'])->group(function () {
         abort_unless(config('broadcasting.application_updates'), 403);
         $request->validate([
             'socket_id' => ['required', 'string', 'regex:/^\d+\.\d+$/'],
-            'channel_name' => ['required', 'string', 'regex:/^(private-application-updates\.\d+|private-job-feed)$/'],
+            'channel_name' => ['required', 'string', 'regex:/^(private-application-updates\.\d+|private-job-feed|private-announcements)$/'],
         ]);
         \Illuminate\Support\Facades\Broadcast::connection('reverb')->channel('application-updates.{userId}', function ($user, $userId) {
             return in_array($user->role, ['student', 'employer', 'household'], true)
                 && (string) $user->id === (string) $userId;
         }, ['guards' => ['sanctum']]);
         \Illuminate\Support\Facades\Broadcast::connection('reverb')->channel('job-feed', fn ($user) => $user->role === 'student', ['guards' => ['sanctum']]);
+        \Illuminate\Support\Facades\Broadcast::connection('reverb')->channel('announcements', fn ($user) => in_array($user->role, ['student', 'employer', 'household'], true), ['guards' => ['sanctum']]);
         return \Illuminate\Support\Facades\Broadcast::connection('reverb')->auth($request);
     })->middleware('throttle:60,1');
 

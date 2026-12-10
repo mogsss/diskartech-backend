@@ -85,7 +85,7 @@ class CloudinaryUploadsTest extends TestCase
             default => ['diskartech/households/validIDs'],
         });
         $data = ['first_name' => 'Test', 'last_name' => 'Person', 'email' => $role.'@example.com', 'password' => 'Example1!', 'phone' => '09123456789',
-            'school_name' => 'Example School', 'course' => 'BSIT', 'year_level' => '4th Year', 'business_name' => 'Example Business', 'business_type' => 'Retail'];
+            'school_name' => 'Example School', 'course' => 'BSIT', 'year_level' => '4th Year', 'age' => 20, 'business_name' => 'Example Business', 'business_type' => 'Retail'];
         $fields = match ($role) { 'student' => ['school_id_path', 'coe_path', 'resume_path'], 'employer' => ['certificate_path', 'valid_id_path'], default => ['valid_id_path'] };
         foreach ($fields as $field) $data[$field] = UploadedFile::fake()->createWithContent($field.'.pdf', self::PDF);
         $response = $this->postJson('/api/register/'.$role, $data)->assertCreated();

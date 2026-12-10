@@ -420,6 +420,7 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        \Illuminate\Support\Facades\DB::table('push_devices')->where('user_id', $request->user()->id)->delete();
         $request->user()->currentAccessToken()->delete();
 
         return response()->json([

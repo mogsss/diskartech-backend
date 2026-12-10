@@ -6,6 +6,12 @@ if (!app()->environment('testing') || config('database.default') !== 'sqlite' ||
     throw new RuntimeException('Use a disposable realtime-trial SQLite database in testing only.');
 }
 config(['broadcasting.application_updates' => false]);
+foreach (['2026_08_14_092718_create_admins_table.php', '2026_10_11_180000_add_active_session_to_admins_table.php',
+    '2026_10_11_190000_create_sessions_table.php', '0001_01_01_000002_create_jobs_table.php',
+    '2026_12_10_120000_create_announcements_and_push_devices.php'] as $migration) {
+    (require database_path('migrations/'.$migration))->up();
+}
+App\Models\Admin::create(['name' => 'Trial admin', 'email' => 'trial-admin@example.test', 'password' => Illuminate\Support\Facades\Hash::make('Local-fixture-password1!')]);
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Schema\Blueprint;
@@ -13,6 +19,12 @@ Schema::create('users', function (Blueprint $t) { $t->id(); $t->string('role'); 
 Schema::create('personal_access_tokens', function (Blueprint $t) { $t->id(); $t->morphs('tokenable'); $t->string('name'); $t->string('token', 64)->unique(); $t->text('abilities')->nullable(); $t->timestamp('last_used_at')->nullable(); $t->timestamp('expires_at')->nullable(); $t->timestamps(); });
 Schema::create('students', function (Blueprint $t) { $t->id(); $t->integer('user_id'); $t->boolean('isVerified')->default(false); $t->timestamps(); });
 Schema::create('available_jobs', function (Blueprint $t) { $t->id(); $t->integer('user_id'); $t->string('title')->nullable(); $t->timestamps(); });
+Schema::create('employers', function (Blueprint $t) { $t->id(); $t->integer('user_id'); $t->string('company_name')->nullable(); });
+Schema::create('households', function (Blueprint $t) { $t->id(); $t->integer('user_id'); $t->string('household_name')->nullable(); });
+Schema::create('reports', function (Blueprint $t) {
+    $t->id(); $t->integer('reporter_id'); $t->integer('reported_user_id')->nullable(); $t->integer('job_id')->nullable();
+    $t->string('report_type'); $t->string('subject'); $t->text('description')->nullable(); $t->string('status')->default('pending'); $t->timestamps();
+});
 Schema::create('job_applications', function (Blueprint $t) { $t->id(); $t->integer('job_id'); $t->integer('student_id'); $t->string('status'); $t->text('start_date')->nullable(); $t->text('end_date')->nullable(); $t->timestamp('hired_at')->nullable(); $t->timestamps(); });
 $tokens = [];
 foreach ([1 => 'employer', 2 => 'student', 3 => 'household', 4 => 'student', 5 => 'student'] as $id => $role) {

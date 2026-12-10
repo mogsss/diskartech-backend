@@ -34,6 +34,7 @@ class AdminSessionTest extends TestCase
         (require database_path('migrations/2026_08_14_092718_create_admins_table.php'))->up();
         (require database_path('migrations/2026_10_11_180000_add_active_session_to_admins_table.php'))->up();
         (require database_path('migrations/2026_10_11_190000_create_sessions_table.php'))->up();
+        (require database_path('migrations/2026_12_10_120000_create_announcements_and_push_devices.php'))->up();
         $this->admin = Admin::create(['name' => 'Example Admin', 'email' => 'admin@example.com', 'password' => Hash::make(self::PASSWORD)]);
     }
 
@@ -83,7 +84,7 @@ class AdminSessionTest extends TestCase
         $owner = $this->admin->fresh()->active_session_token;
         $this->browser('first', 'GET', '/admin/login')->assertRedirect('/admin/dashboard')->assertSessionHasNoErrors();
         $this->login('first', uri: '/login')->assertRedirect('/admin/dashboard')->assertSessionHasNoErrors();
-        $this->browser('first', 'GET', '/admin/settings')->assertOk();
+        $this->browser('first', 'GET', '/admin/announcements')->assertOk();
         $this->assertSame($owner, $this->admin->fresh()->active_session_token);
     }
 
@@ -101,7 +102,7 @@ class AdminSessionTest extends TestCase
         $this->login('second')->assertSessionHasErrors('email');
         $this->login('first')->assertRedirect('/admin/dashboard')->assertSessionHasNoErrors();
         $this->assertNotSame($owner, $this->admin->fresh()->active_session_token);
-        $this->browser('first', 'GET', '/admin/settings')->assertOk();
+        $this->browser('first', 'GET', '/admin/announcements')->assertOk();
         $this->login('second')->assertSessionHasErrors('email');
     }
 
@@ -115,7 +116,7 @@ class AdminSessionTest extends TestCase
             unlink($directory.'/'.$this->browsers['first']);
             $this->login('second')->assertSessionHasErrors('email');
             $this->login('first')->assertRedirect('/admin/dashboard')->assertSessionHasNoErrors();
-            $this->browser('first', 'GET', '/admin/settings')->assertOk();
+            $this->browser('first', 'GET', '/admin/announcements')->assertOk();
         } finally {
             foreach (glob($directory.'/*') as $file) unlink($file);
             rmdir($directory);
@@ -130,7 +131,7 @@ class AdminSessionTest extends TestCase
         $payload = unserialize(base64_decode($row->payload));
         unset($payload[AdminSession::SESSION_KEY]);
         DB::table('sessions')->where('id', $row->id)->update(['payload' => base64_encode(serialize($payload))]);
-        $this->browser('first', 'GET', '/admin/settings')->assertOk()->assertSessionHas(AdminSession::SESSION_KEY);
+        $this->browser('first', 'GET', '/admin/announcements')->assertOk()->assertSessionHas(AdminSession::SESSION_KEY);
         $this->assertSame($owner, $this->admin->fresh()->active_session_token);
         $this->login('second')->assertSessionHasErrors('email');
     }
@@ -155,7 +156,7 @@ class AdminSessionTest extends TestCase
         $this->login('second')->assertSessionHasErrors('email');
         $this->assertGuest('admin');
         $this->assertSame($owner, $this->admin->fresh()->active_session_token);
-        $this->browser('first', 'GET', '/admin/settings')->assertOk();
+        $this->browser('first', 'GET', '/admin/announcements')->assertOk();
     }
 
     public function test_old_recovery_cookie_cannot_replace_a_new_active_browser(): void
@@ -168,7 +169,7 @@ class AdminSessionTest extends TestCase
         DB::table('sessions')->where('id', $this->browsers['first'])->delete();
         $this->login('first')->assertSessionHasErrors('email');
         $this->assertSame($owner, $this->admin->fresh()->active_session_token);
-        $this->browser('second', 'GET', '/admin/settings')->assertOk();
+        $this->browser('second', 'GET', '/admin/announcements')->assertOk();
     }
 
     public function test_new_browser_is_blocked_and_first_browser_remains_signed_in(): void
@@ -180,8 +181,8 @@ class AdminSessionTest extends TestCase
         $this->assertGuest('admin');
         $this->assertSame($owner, $this->admin->fresh()->active_session_token);
         $this->assertNull(session('_old_input.password'));
-        $this->browser('second', 'GET', '/admin/settings')->assertRedirect(route('login'));
-        $this->browser('first', 'GET', '/admin/settings')->assertOk();
+        $this->browser('second', 'GET', '/admin/announcements')->assertRedirect(route('login'));
+        $this->browser('first', 'GET', '/admin/announcements')->assertOk();
         $this->assertAuthenticatedAs($this->admin, 'admin');
         $this->assertSame($owner, $this->admin->fresh()->active_session_token);
     }
@@ -209,7 +210,7 @@ class AdminSessionTest extends TestCase
         $this->assertNull($this->admin->fresh()->active_session_token);
         $this->assertNull($this->admin->fresh()->active_session_expires_at);
         $this->login('second')->assertRedirect('/admin/dashboard');
-        $this->browser('second', 'GET', '/admin/settings')->assertOk();
+        $this->browser('second', 'GET', '/admin/announcements')->assertOk();
         $this->login('first')->assertSessionHasErrors('email');
     }
 
@@ -223,7 +224,7 @@ class AdminSessionTest extends TestCase
         $this->assertNotSame($oldOwner, $newOwner);
         $this->browser('first', 'POST', '/admin/logout')->assertRedirect(route('admin.login'))->assertSessionHasErrors('email');
         $this->assertSame($newOwner, $this->admin->fresh()->active_session_token);
-        $this->browser('second', 'GET', '/admin/settings')->assertOk();
+        $this->browser('second', 'GET', '/admin/announcements')->assertOk();
     }
 
     public function test_activity_extends_expiration_and_expired_session_is_rejected_with_json(): void
@@ -231,7 +232,7 @@ class AdminSessionTest extends TestCase
         $this->login('first')->assertRedirect('/admin/dashboard');
         $initialExpiry = $this->admin->fresh()->active_session_expires_at;
         $this->travel(119)->minutes();
-        $this->browser('first', 'GET', '/admin/settings')->assertOk();
+        $this->browser('first', 'GET', '/admin/announcements')->assertOk();
         $this->assertGreaterThan($initialExpiry, $this->admin->fresh()->active_session_expires_at);
         $this->travel(2)->minutes();
         $this->login('second')->assertSessionHasErrors('email');
@@ -275,13 +276,13 @@ class AdminSessionTest extends TestCase
                 'payload' => base64_encode(serialize([$guardKey => $this->admin->id, '_token' => Str::random(40)])),
             ]);
         }
-        $this->browser('first', 'GET', '/admin/settings')->assertOk();
+        $this->browser('first', 'GET', '/admin/announcements')->assertOk();
         $owner = $this->admin->fresh()->active_session_token;
         $this->assertNotNull($owner);
-        $this->browser('second', 'GET', '/admin/settings')->assertRedirect(route('admin.login'))->assertSessionHasErrors('email');
+        $this->browser('second', 'GET', '/admin/announcements')->assertRedirect(route('admin.login'))->assertSessionHasErrors('email');
         $this->assertGuest('admin');
         $this->assertSame($owner, $this->admin->fresh()->active_session_token);
-        $this->browser('first', 'GET', '/admin/settings')->assertOk();
+        $this->browser('first', 'GET', '/admin/announcements')->assertOk();
     }
 
     public function test_atomic_ownership_and_stale_tokens_cannot_refresh_or_release_new_owner(): void
@@ -309,7 +310,7 @@ class AdminSessionTest extends TestCase
         $password = ' <Exact-password1!> ';
         $this->admin->forceFill(['password' => Hash::make($password)])->save();
         $this->browser('first', 'POST', '/admin/login', ['email' => ' '.$this->admin->email.' ', 'password' => $password])->assertRedirect('/admin/dashboard');
-        $this->browser('first', 'GET', '/admin/settings')->assertOk();
+        $this->browser('first', 'GET', '/admin/announcements')->assertOk();
     }
 
     public function test_migration_rolls_back_without_deleting_admins(): void
@@ -333,6 +334,6 @@ class AdminSessionTest extends TestCase
         $migration->down();
         $this->assertTrue(Schema::hasTable('sessions'));
         $this->assertSame($payload, DB::table('sessions')->where('id', $id)->value('payload'));
-        $this->browser('first', 'GET', '/admin/settings')->assertOk();
+        $this->browser('first', 'GET', '/admin/announcements')->assertOk();
     }
 }

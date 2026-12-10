@@ -109,6 +109,7 @@ class AdminDomainTest extends TestCase
 
     public function test_login_protected_page_and_logout_work_on_the_admin_host(): void
     {
+        (require database_path('migrations/2026_12_10_120000_create_announcements_and_push_devices.php'))->up();
         (require database_path('migrations/2026_08_14_092718_create_admins_table.php'))->up();
         (require database_path('migrations/2026_10_11_180000_add_active_session_to_admins_table.php'))->up();
         Admin::create([
@@ -129,7 +130,7 @@ class AdminDomainTest extends TestCase
         $this->get('https://admin.diskartech.world/admin/announcements')->assertOk()
             ->assertViewIs('admin.announcements')
             ->assertSee('Create announcement')->assertSee('Notification preview')
-            ->assertSee('Preview only')->assertDontSee('System maintenance mode');
+            ->assertSee('Publish announcement')->assertDontSee('Preview only')->assertDontSee('System maintenance mode');
         $this->get('https://admin.diskartech.world/')
             ->assertRedirect('https://admin.diskartech.world/admin/dashboard');
         $this->get('https://admin.diskartech.world/admin/login')

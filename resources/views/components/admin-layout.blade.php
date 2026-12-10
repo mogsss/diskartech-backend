@@ -3,6 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <script id="admin-realtime-config" type="application/json">{!! json_encode([
+        'enabled' => (bool) config('broadcasting.application_updates'),
+        'key' => config('broadcasting.connections.reverb.key'),
+        'host' => request()->getHost(), 'port' => request()->isSecure() ? 443 : request()->getPort(),
+        'tls' => request()->isSecure(), 'auth' => route('admin.broadcasting.auth'), 'login' => route('admin.login'),
+    ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
     <title>DiskarTech</title>
     <link rel="icon" type="image/png" href="{{ asset('favicon.png') }}">
     <link rel="shortcut icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
@@ -10,6 +17,8 @@
     <style>[x-cloak] { display: none !important; }</style>
     <!-- Tailwind CSS Play CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="{{ asset('js/vendor/pusher.min.js') }}"></script>
+    <script defer src="{{ asset('js/admin-realtime.js') }}"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="bg-[#FDFBF7] min-h-screen text-slate-800 flex font-sans antialiased overflow-x-hidden" x-data="adminNotificationCenter()">
@@ -392,16 +401,15 @@
                 },
 
                 init() {
-                    // Initial poll
                     this.poll();
-
-                    // Poll every 5 seconds for real-time responsiveness
-                    setInterval(() => {
-                        this.poll();
-                    }, 5000);
+                    this.stopRealtime = window.adminRealtime.subscribe(['reports'], () => this.poll());
                 },
 
+                destroy() { this.stopRealtime?.(); },
+
                 async poll() {
+                    if (this.refreshing) { this.refreshAgain = true; return; }
+                    this.refreshing = true;
                     try {
                         const res = await fetch("{{ route('admin.notifications.poll') }}", {
                             headers: {
@@ -429,6 +437,9 @@
                         }
                     } catch (e) {
                         // Silent fail on network hiccups
+                    } finally {
+                        this.refreshing = false;
+                        if (this.refreshAgain) { this.refreshAgain = false; this.poll(); }
                     }
                 },
 

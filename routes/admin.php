@@ -57,7 +57,18 @@ Route::middleware(['auth:admin', EnsureSingleAdminSession::class])->group(functi
     // Communications & Messages Moderation Route
     Route::get('/admin/messages', [MessageController::class, 'index'])->name('admin.messages');
 
-    Route::view('/admin/announcements', 'admin.announcements')->name('admin.announcements');
+    Route::get('/admin/announcements', [\App\Http\Controllers\Admin\AnnouncementController::class, 'index'])->name('admin.announcements');
+    Route::get('/admin/announcements/history', [\App\Http\Controllers\Admin\AnnouncementController::class, 'history'])->name('admin.announcements.history');
+    Route::post('/admin/announcements', [\App\Http\Controllers\Admin\AnnouncementController::class, 'store'])->middleware('throttle:10,1')->name('admin.announcements.store');
+    Route::post('/admin/broadcasting/auth', function (\Illuminate\Http\Request $request) {
+        abort_unless(config('broadcasting.application_updates'), 403);
+        $request->validate([
+            'socket_id' => ['required', 'string', 'regex:/^\d+\.\d+$/'],
+            'channel_name' => ['required', 'in:private-admin-updates'],
+        ]);
+        \Illuminate\Support\Facades\Broadcast::connection('reverb')->channel('admin-updates', fn ($admin) => true, ['guards' => ['admin']]);
+        return \Illuminate\Support\Facades\Broadcast::connection('reverb')->auth($request);
+    })->middleware('throttle:60,1')->name('admin.broadcasting.auth');
     Route::get('/admin/settings', fn () => to_route('admin.announcements'))->name('admin.settings');
 
     // Logout Route
