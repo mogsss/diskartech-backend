@@ -38,6 +38,7 @@ Route::middleware(['auth:admin', EnsureSingleAdminSession::class, \App\Http\Midd
 
     // Users Route (Nakalipat na sa UserController)
     Route::get('/admin/users', [UserController::class, 'usersIndex'])->name('admin.users');
+    Route::patch('/admin/users/{id}/restriction', [UserController::class, 'setActionRestriction'])->whereNumber('id')->middleware('throttle:10,1')->name('admin.users.restriction');
     Route::delete('/admin/users/{id}', [UserController::class, 'destroy'])->whereNumber('id')->middleware('throttle:5,1')->name('admin.users.destroy');
 
     Route::get('/admin/reviews', [ReviewController::class, 'index'])->name('admin.reviews');

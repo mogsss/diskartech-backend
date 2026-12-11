@@ -34,6 +34,9 @@ class User extends Authenticatable // 👈 Tinanggal na ang implements MustVerif
         'remember_token',
         'otp_code',            
         'otp_expires_at',
+        'action_blocked_at',
+        'action_blocked_by',
+        'action_block_reason',
     ];
 
     protected function casts(): array
@@ -43,6 +46,7 @@ class User extends Authenticatable // 👈 Tinanggal na ang implements MustVerif
             'registered_with_google' => 'boolean',
             'isEmailVerified' => 'boolean',     
             'otp_expires_at' => 'datetime',     
+            'action_blocked_at' => 'datetime',
         ];
     }
 

@@ -23,6 +23,8 @@ class JobApplicationController extends Controller
                 ], 401);
             }
 
+            app(\App\Services\ActionRestriction::class)->ensureAllowed($user, 'apply');
+
             // Kunin ang student profile base sa user ID
             $student = Student::where('user_id', $user->id)->first();
             if (!$student) {
@@ -89,6 +91,8 @@ class JobApplicationController extends Controller
                 'data' => $application
             ], 201);
         } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Illuminate\Http\Exceptions\HttpResponseException $e) {
             throw $e;
         } catch (\Exception $e) {
             return response()->json([

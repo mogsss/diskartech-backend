@@ -68,7 +68,7 @@
                                     <div class="max-w-[320px]"><p class="break-words font-semibold text-slate-900">{{ $details['name'] }}</p>@if($details['reference'])<p class="mt-1 break-words text-xs text-slate-500">{{ $details['reference'] }}</p>@endif<p class="mt-1 break-all text-xs text-slate-400">{{ $user->email }}</p></div>
                                 </div></td>
                                 <td class="px-4 py-5 text-slate-600">{{ $details['role'] }}</td>
-                                <td class="px-4 py-5"><span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold {{ $details['verified'] ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800' }}">{{ $details['verified'] ? 'Verified' : 'Unverified' }}</span>@if(!$details['hasProfile'])<p class="mt-1 text-xs text-slate-400">Profile not completed</p>@endif</td>
+                                <td class="px-4 py-5"><span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold {{ $details['verified'] ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800' }}">{{ $details['verified'] ? 'Verified' : 'Unverified' }}</span>@if($details['actionBlocked'])<span class="mt-1 block w-fit rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">Actions restricted</span>@endif @if(!$details['hasProfile'])<p class="mt-1 text-xs text-slate-400">Profile not completed</p>@endif</td>
                                 <td class="whitespace-nowrap px-4 py-5 text-xs text-slate-500">{{ $user->created_at?->timezone('Asia/Manila')->format('M j, Y') ?: 'Not recorded' }}</td>
                                 <td class="px-5 py-5 text-right"><button type="button" @click="showDetails(@js($details), $el)" class="min-h-[40px] whitespace-nowrap rounded-xl border border-red-100 bg-red-50 px-3 text-xs font-semibold text-red-700 hover:bg-red-100 focus:outline-red-700">View details</button></td>
                             </tr>
@@ -99,13 +99,30 @@
                                     </div>
                                     <div class="min-w-0"><h3 class="break-words text-lg font-bold text-slate-900" x-text="selected.name"></h3><p class="mt-2 text-xs text-slate-500"><span x-text="selected.role"></span> · #<span x-text="selected.id"></span></p></div>
                                 </div>
-                                <span class="rounded-lg px-2.5 py-1 text-xs font-semibold" :class="selected.verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'" x-text="selected.verified ? 'Verified' : 'Unverified'"></span>
+                                <div class="flex flex-wrap gap-2">
+                                    <span class="rounded-lg px-2.5 py-1 text-xs font-semibold" :class="selected.verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'" x-text="selected.verified ? 'Verified' : 'Unverified'"></span>
+                                    <span x-show="selected.actionBlocked" class="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">Actions restricted</span>
+                                </div>
                             </div>
                             <p x-show="!selected.hasProfile" class="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-3 text-sm text-amber-800">This account has not completed its profile yet.</p>
                             <dl class="mt-6 grid gap-5 sm:grid-cols-2">
                                 <template x-for="field in selected.fields" :key="field.label"><div :class="field.label === 'Address' ? 'sm:col-span-2' : ''"><dt class="text-xs font-semibold text-slate-500" x-text="field.label"></dt><dd class="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800" x-text="field.value"></dd></div></template>
                                 <div class="sm:col-span-2"><dt class="text-xs font-semibold text-slate-500">Registered</dt><dd class="mt-2 text-sm text-slate-800" x-text="selected.joined"></dd></div>
                             </dl>
+                            <div x-show="selected.actionBlocked" class="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+                                <p class="font-semibold">Action restriction is active</p>
+                                <p class="mt-1 leading-6" x-text="selected.restrictionReason"></p>
+                                <p class="mt-2 text-xs leading-5">The account can still sign in. Students cannot apply for jobs; employers and households cannot post jobs or hire applicants.</p>
+                            </div>
+                            <form method="POST" :action="selected.restrictionUrl" @submit="if (!confirm(selected.actionBlocked ? 'Restore job activity for this account?' : 'Restrict job activity for this account?')) $event.preventDefault()" class="mt-6 rounded-xl border border-stone-200 p-4">
+                                @csrf
+                                @method('PATCH')
+                                <input type="hidden" name="blocked" :value="selected.actionBlocked ? '0' : '1'">
+                                <label for="restriction-reason" class="mb-2 block text-sm font-semibold text-slate-700" x-text="selected.actionBlocked ? 'Reason for restoring activity' : 'Reason for restriction'"></label>
+                                <textarea id="restriction-reason" name="reason" required minlength="5" maxlength="1000" rows="3" class="w-full rounded-xl border border-stone-300 p-3 text-sm focus:outline-red-700" :placeholder="selected.actionBlocked ? 'Record why the restriction is being removed.' : 'Explain why this account is being restricted.'"></textarea>
+                                <p class="mt-2 text-xs leading-5 text-slate-500">The admin, action, and reason are recorded for accountability. This restriction only affects job applications, job posting, and hiring.</p>
+                                <button type="submit" class="mt-3 min-h-[44px] rounded-xl px-4 text-sm font-semibold" :class="selected.actionBlocked ? 'border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100' : 'bg-red-700 text-white hover:bg-red-800'" x-text="selected.actionBlocked ? 'Restore activity' : 'Restrict activity'"></button>
+                            </form>
                         </div>
                     </template>
                     <form id="delete-user-form" x-ref="deleteForm" x-show="deleteMode" x-cloak method="POST" :action="selected?.deletionUrl" @submit.prevent="submitDeletion()">

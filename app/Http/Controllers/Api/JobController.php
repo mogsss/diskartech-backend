@@ -38,6 +38,7 @@ class JobController extends Controller
 
         $user = $request->user();
         abort_unless(in_array($user->role, ['employer', 'household'], true), 403, 'Only hirer accounts can post jobs.');
+        app(\App\Services\ActionRestriction::class)->ensureAllowed($user, 'post');
         
         $employerLat = null;
         $employerLong = null;
@@ -180,6 +181,7 @@ class JobController extends Controller
         ]);
 
         $user = $request->user();
+        app(\App\Services\ActionRestriction::class)->ensureAllowed($user, 'post');
         $job = Jobs::where('id', $id)->where('user_id', $user->id)->first();
 
         if (!$job) {

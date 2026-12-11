@@ -204,6 +204,10 @@ class EmployerController extends Controller
             403, 'You cannot update this application.');
 
         if ($request->status === 'accepted') {
+            app(\App\Services\ActionRestriction::class)->ensureAllowed($request->user(), 'hire');
+        }
+
+        if ($request->status === 'accepted') {
             // Partial API updates must also respect dates already stored on the contract.
             $start = $this->parseContractDate((string) $request->input('start_date', $application->start_date));
             $end = $this->parseContractDate((string) $request->input('end_date', $application->end_date));
@@ -350,6 +354,9 @@ class EmployerController extends Controller
         ]);
 
         $userId = $request->user()->id;
+        if ($request->status === 'active') {
+            app(\App\Services\ActionRestriction::class)->ensureAllowed($request->user(), 'post');
+        }
         $job = \App\Models\Jobs::where('id', $jobId)->where('user_id', $userId)->first();
 
         if (!$job) {

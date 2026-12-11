@@ -73,6 +73,7 @@ class AccountDeletion
             'password' => Hash::make(Str::random(64)), 'role' => 'deleted',
             'registered_with_google' => false, 'isEmailVerified' => false,
             'otp_code' => null, 'otp_expires_at' => null,
+            'action_blocked_at' => null, 'action_blocked_by' => null, 'action_block_reason' => null,
         ])->save();
         // Bulk anonymization bypasses model observers. Reconcile surviving peers
         // only after the account transaction has committed successfully.

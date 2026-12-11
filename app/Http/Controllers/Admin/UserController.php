@@ -83,10 +83,47 @@ class UserController extends Controller
                 'fields' => $fields,
                 'verificationUrl' => route('admin.verification', ['status' => 'all', 'role' => $user->role, 'search' => $user->email], false),
                 'deletionUrl' => route('admin.users.destroy', $user->id, false),
+                'restrictionUrl' => route('admin.users.restriction', $user->id, false),
+                'actionBlocked' => $user->action_blocked_at !== null,
+                'restrictionReason' => $user->action_block_reason,
             ]);
             return $user;
         });
         return view('admin.users', compact('users', 'totalAccounts', 'roleCounts', 'verifiedAccounts', 'search', 'role', 'verification'));
+    }
+
+    public function setActionRestriction(Request $request, int $id)
+    {
+        if (is_string($request->input('reason'))) $request->merge(['reason' => PlainTextInput::normalize($request->input('reason'))]);
+        $data = $request->validate([
+            'blocked' => ['required', 'boolean'],
+            'reason' => ['bail', 'required', 'string', 'min:5', 'max:1000', function ($attribute, $value, $fail) {
+                if (PlainTextInput::containsMarkup($value)) $fail('The reason must contain plain text only.');
+            }],
+        ]);
+
+        $blocked = (bool) $data['blocked'];
+        DB::transaction(function () use ($request, $id, $data, $blocked) {
+            $user = User::whereIn('role', array_keys(self::PROFILES))->lockForUpdate()->findOrFail($id);
+            $user->action_blocked_at = $blocked ? now() : null;
+            $user->action_blocked_by = $blocked ? $request->user('admin')->id : null;
+            $user->action_block_reason = $blocked ? $data['reason'] : null;
+            $user->save();
+
+            DB::table('admin_user_action_restrictions')->insert([
+                'admin_id' => $request->user('admin')->id,
+                'user_id' => $user->id,
+                'restriction_action' => $blocked ? 'blocked' : 'unblocked',
+                'reason' => $data['reason'],
+                'created_at' => now(),
+            ]);
+        });
+
+        $message = $blocked
+            ? 'Account actions restricted. The user can no longer apply, post jobs, or hire applicants.'
+            : 'Account restrictions removed. The user can apply, post jobs, and hire applicants again.';
+        $request->session()->flash('success', $message);
+        return back();
     }
 
     public function destroy(Request $request, int $id, AccountDeletion $deletion)
