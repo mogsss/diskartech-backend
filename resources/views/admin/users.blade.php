@@ -68,7 +68,7 @@
                                     <div class="max-w-[320px]"><p class="break-words font-semibold text-slate-900">{{ $details['name'] }}</p>@if($details['reference'])<p class="mt-1 break-words text-xs text-slate-500">{{ $details['reference'] }}</p>@endif<p class="mt-1 break-all text-xs text-slate-400">{{ $user->email }}</p></div>
                                 </div></td>
                                 <td class="px-4 py-5 text-slate-600">{{ $details['role'] }}</td>
-                                <td class="px-4 py-5"><span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold {{ $details['verified'] ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800' }}">{{ $details['verified'] ? 'Verified' : 'Unverified' }}</span>@if($details['actionBlocked'])<span class="mt-1 block w-fit rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">Actions restricted</span>@endif @if(!$details['hasProfile'])<p class="mt-1 text-xs text-slate-400">Profile not completed</p>@endif</td>
+                                <td class="px-4 py-5"><span class="inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold {{ $details['verified'] ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800' }}">{{ $details['verified'] ? 'Verified' : 'Unverified' }}</span>@if($details['actionBlocked'])<span class="mt-1 block w-fit rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">Restricted</span>@endif @if(!$details['hasProfile'])<p class="mt-1 text-xs text-slate-400">Profile not completed</p>@endif</td>
                                 <td class="whitespace-nowrap px-4 py-5 text-xs text-slate-500">{{ $user->created_at?->timezone('Asia/Manila')->format('M j, Y') ?: 'Not recorded' }}</td>
                                 <td class="px-5 py-5 text-right"><button type="button" @click="showDetails(@js($details), $el)" class="min-h-[40px] whitespace-nowrap rounded-xl border border-red-100 bg-red-50 px-3 text-xs font-semibold text-red-700 hover:bg-red-100 focus:outline-red-700">View details</button></td>
                             </tr>
@@ -101,7 +101,7 @@
                                 </div>
                                 <div class="flex flex-wrap gap-2">
                                     <span class="rounded-lg px-2.5 py-1 text-xs font-semibold" :class="selected.verified ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'" x-text="selected.verified ? 'Verified' : 'Unverified'"></span>
-                                    <span x-show="selected.actionBlocked" class="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">Actions restricted</span>
+                                    <span x-show="selected.actionBlocked" class="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">Restricted</span>
                                 </div>
                             </div>
                             <p x-show="!selected.hasProfile" class="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-3 text-sm text-amber-800">This account has not completed its profile yet.</p>
@@ -110,7 +110,7 @@
                                 <div class="sm:col-span-2"><dt class="text-xs font-semibold text-slate-500">Registered</dt><dd class="mt-2 text-sm text-slate-800" x-text="selected.joined"></dd></div>
                             </dl>
                             <div x-show="selected.actionBlocked" class="mt-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
-                                <p class="font-semibold">Action restriction is active</p>
+                                <p class="font-semibold">Account is restricted</p>
                                 <p class="mt-1 leading-6" x-text="selected.restrictionReason"></p>
                                 <p class="mt-2 text-xs leading-5">The account can still sign in. Students cannot apply for jobs; employers and households cannot post jobs or hire applicants.</p>
                             </div>
