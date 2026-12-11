@@ -41,37 +41,43 @@
     <div id="admin-live-update" hidden class="fixed bottom-5 right-5 z-[110] bg-slate-900 text-white rounded-xl px-5 py-3 shadow-lg" role="status">
         New updates are available. <button type="button" id="admin-live-refresh" class="ml-3 font-bold underline">Refresh</button>
     </div>
-    <!-- Floating Real-Time Incident Toast Alert -->
-    <div 
-        x-show="toast.visible" 
+    <!-- Real-time admin notification -->
+    <div
+        x-show="toast.visible"
         x-cloak
-        x-transition:enter="transition ease-out duration-300 transform"
-        x-transition:enter-start="opacity-0 -translate-y-4 scale-95"
-        x-transition:enter-end="opacity-100 translate-y-0 scale-100"
-        x-transition:leave="transition ease-in duration-200 transform"
-        x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-        x-transition:leave-end="opacity-0 -translate-y-4 scale-95"
-        class="fixed top-5 right-4 sm:right-6 z-[100] max-w-sm sm:max-w-md w-full bg-slate-900 text-white rounded-2xl shadow-2xl p-4 border border-slate-800 flex items-start space-x-3.5"
+        role="status"
+        aria-live="polite"
+        x-transition:enter="transition ease-out duration-200"
+        x-transition:enter-start="opacity-0 -translate-y-2"
+        x-transition:enter-end="opacity-100 translate-y-0"
+        x-transition:leave="transition ease-in duration-150"
+        x-transition:leave-start="opacity-100 translate-y-0"
+        x-transition:leave-end="opacity-0 -translate-y-2"
+        class="fixed right-4 top-4 z-[100] w-[calc(100%-2rem)] max-w-md overflow-hidden rounded-xl border border-stone-200 bg-white text-slate-900 shadow-[0_16px_48px_rgba(15,23,42,0.16)] sm:right-6 sm:top-6"
     >
-        <div class="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center flex-shrink-0 text-base shadow-sm">
-            🚨
-        </div>
-        <div class="flex-1 min-w-0">
-            <div class="flex items-center justify-between">
-                <h4 class="text-xs font-bold tracking-wide uppercase text-red-400" x-text="toast.kind === 'verification' ? 'Verification for approval' : 'New Incident Report Filed'"></h4>
-                <button @click="toast.visible = false" class="text-slate-400 hover:text-white">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
+        <div class="flex gap-3.5 p-4">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v4m0 4h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3l-7.5-13.1a2 2 0 0 0-3.4 0Z" />
+                </svg>
             </div>
-            <p class="text-sm font-semibold text-white mt-0.5 truncate" x-text="toast.subject"></p>
-            <p class="text-xs text-slate-300 mt-0.5 truncate" x-text="(toast.kind === 'verification' ? 'Submitted by ' : 'Reported by ') + toast.reporter + (toast.job ? ' · ' + toast.job : '')"></p>
-            <div class="mt-2.5 flex items-center space-x-2">
-                <a :href="toast.url" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg transition">
-                    <span x-text="toast.kind === 'verification' ? 'Review user' : 'Review Incident'"></span>
-                </a>
-                <button @click="toast.visible = false" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition">
-                    Dismiss
-                </button>
+            <div class="min-w-0 flex-1">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-red-700" x-text="toast.kind === 'verification' ? 'Account verification' : 'Incident report'"></p>
+                        <h4 class="mt-1 break-words text-sm font-semibold leading-5 text-slate-900" x-text="toast.subject"></h4>
+                    </div>
+                    <button type="button" @click="toast.visible = false" aria-label="Dismiss notification" class="-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-stone-100 hover:text-slate-700">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m6 6 12 12M18 6 6 18" /></svg>
+                    </button>
+                </div>
+                <p class="mt-1 text-xs leading-5 text-slate-500" x-text="(toast.kind === 'verification' ? 'Submitted by ' : 'Reported by ') + toast.reporter + (toast.job ? ' · ' + toast.job : '')"></p>
+                <div class="mt-3 flex items-center gap-2 border-t border-stone-100 pt-3">
+                    <a :href="toast.url" class="inline-flex min-h-9 items-center rounded-lg bg-red-700 px-3.5 text-xs font-semibold text-white transition hover:bg-red-800">
+                        <span x-text="toast.kind === 'verification' ? 'Review account' : 'Review report'"></span>
+                    </a>
+                    <button type="button" @click="toast.visible = false" class="inline-flex min-h-9 items-center rounded-lg px-3 text-xs font-semibold text-slate-600 transition hover:bg-stone-100 hover:text-slate-900">Dismiss</button>
+                </div>
             </div>
         </div>
     </div>
