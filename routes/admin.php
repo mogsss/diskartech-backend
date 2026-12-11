@@ -21,7 +21,12 @@ Route::middleware(['guest:admin'])->group(function () {
 });
 
 // Admin Console Routes (Protected)
-Route::middleware(['auth:admin', EnsureSingleAdminSession::class])->group(function () {
+Route::middleware(['auth:admin', EnsureSingleAdminSession::class, \App\Http\Middleware\CaptureAdminUpdates::class])->group(function () {
+    Route::get('/admin/realtime/versions', function () {
+        try { return response()->json(['versions' => app(\App\Services\AdminUpdateVersions::class)->snapshot()])->header('Cache-Control', 'no-store, private'); }
+        catch (\Throwable $error) { return response()->json(['message' => 'Update check unavailable.'], 503)->header('Cache-Control', 'no-store, private'); }
+    })->name('admin.realtime.versions');
+
     // Dashboard Route
     Route::get('/admin/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');
 

@@ -6,7 +6,7 @@ if (!app()->environment('testing') || config('database.default') !== 'sqlite' ||
     throw new RuntimeException('Use a disposable realtime-trial SQLite database in testing only.');
 }
 config(['broadcasting.application_updates' => false]);
-foreach (['2026_08_14_092718_create_admins_table.php', '2026_10_11_180000_add_active_session_to_admins_table.php',
+foreach (['0001_01_01_000001_create_cache_table.php', '2026_08_14_092718_create_admins_table.php', '2026_10_11_180000_add_active_session_to_admins_table.php',
     '2026_10_11_190000_create_sessions_table.php', '0001_01_01_000002_create_jobs_table.php',
     '2026_12_10_120000_create_announcements_and_push_devices.php'] as $migration) {
     (require database_path('migrations/'.$migration))->up();

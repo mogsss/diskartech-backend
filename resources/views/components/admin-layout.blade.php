@@ -7,6 +7,8 @@
     <script id="admin-realtime-config" type="application/json">{!! json_encode([
         'enabled' => (bool) config('broadcasting.application_updates'),
         'adminId' => auth('admin')->id(),
+        'versionsUrl' => route('admin.realtime.versions'),
+        'pageVersions' => request()->attributes->get('admin_update_versions', []),
         'notificationsUrl' => route('admin.notifications.poll'),
         'reportsUrl' => route('admin.reports'),
         'pageTopics' => match (true) {
@@ -30,7 +32,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="{{ asset('js/vendor/pusher.min.js') }}"></script>
     <script defer src="{{ asset('js/admin-realtime.js') }}"></script>
-    <script defer src="{{ asset('js/admin-live-page.js') }}"></script>
+    <script defer src="{{ asset('js/admin-live-page.js').'?v=2' }}"></script>
     <script defer src="{{ asset('js/admin-notification-center.js') }}"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>

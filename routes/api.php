@@ -41,6 +41,15 @@ Route::post('/payments/paymongo/webhook', [\App\Http\Controllers\Api\Subscriptio
 Route::middleware(['auth:sanctum'])->group(function () {
     Route::get('/announcements', [\App\Http\Controllers\Api\AnnouncementController::class, 'index']);
     Route::match(['post', 'delete'], '/push-devices', [\App\Http\Controllers\Api\AnnouncementController::class, 'device'])->middleware('throttle:30,1');
+    Route::get('/realtime/versions', function (\Illuminate\Http\Request $request) {
+        try {
+            return response()->json(['enabled' => (bool) config('broadcasting.application_updates'),
+                'versions' => app(\App\Services\ResourceUpdateVersions::class)->snapshot($request->user())])
+                ->header('Cache-Control', 'no-store, private');
+        } catch (\Throwable $error) {
+            return response()->json(['message' => 'Update check unavailable.'], 503)->header('Cache-Control', 'no-store, private');
+        }
+    });
     Route::get('/realtime/config', function (\Illuminate\Http\Request $request) {
         return response()->json([
             'enabled' => (bool) config('broadcasting.application_updates'),

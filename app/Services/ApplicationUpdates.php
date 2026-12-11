@@ -16,6 +16,10 @@ class ApplicationUpdates
                 (int) $application->job()->value('user_id'),
                 (int) $application->student()->value('user_id'),
             ])));
+            if ($recipients) {
+                try { app(ResourceUpdateVersions::class)->changed('applications', $recipients); }
+                catch (\Throwable $error) { Log::warning('Application version unavailable.'); }
+            }
             if ($recipients) event(new ApplicationChanged((int) $application->id, (int) $application->job_id, $recipients));
         } catch (\Throwable $error) {
             // A socket outage must not turn a committed hire into an API failure.

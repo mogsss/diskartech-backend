@@ -1,8 +1,9 @@
-/* global window, document */
+/* global window, document, fetch */
 (() => {
     const settings = JSON.parse(document.getElementById('admin-realtime-config').textContent);
     if (!settings.pageTopics?.length) return;
     const banner = document.getElementById('admin-live-update');
+    let checking = false, checkAgain = false;
     let dirty = false, submitting = false, pending = false, reloading = false;
     const protectedInput = element => element?.closest?.('input, textarea, select, [contenteditable="true"]');
     const modalOpen = () => [...document.querySelectorAll('[role="dialog"], [aria-modal="true"], [x-show*="Modal"], [x-show*="modal"]')]
@@ -28,12 +29,37 @@
     document.addEventListener('click', () => { window.queueMicrotask(update); });
     document.addEventListener('visibilitychange', update);
     document.getElementById('admin-live-refresh').addEventListener('click', reload);
+    const checkVersions = async () => {
+        if (!settings.versionsUrl || reloading || document.visibilityState !== 'visible') return;
+        if (checking) { checkAgain = true; return; }
+        checking = true;
+        try {
+            const response = await fetch(settings.versionsUrl, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
+            if (response.status === 401 || response.status === 419) { window.location.assign(settings.login); return; }
+            if (!response.ok) return;
+            const snapshot = await response.json();
+            if (!snapshot.versions || !settings.pageVersions || Array.isArray(settings.pageVersions)) return;
+            if (settings.pageTopics.some(topic => typeof snapshot.versions[topic] === 'string'
+                && Object.prototype.hasOwnProperty.call(settings.pageVersions, topic)
+                && snapshot.versions[topic] !== settings.pageVersions[topic])) {
+                pending = true;
+                update();
+            }
+        } catch { /* A failed reconciliation never reloads an unchanged page. */ }
+        finally {
+            checking = false;
+            if (checkAgain && !reloading) { checkAgain = false; void checkVersions(); }
+        }
+    };
     window.adminRealtime.subscribe(settings.pageTopics, event => {
-        // The first document already contains a fresh server snapshot. Reloading
-        // on its first subscription would create a reload/reconnect loop.
-        if (event.reason === 'initial') return;
-        pending = true;
-        update();
+        if (event.reason === 'change') {
+            pending = true;
+            update();
+        } else {
+            // Initial subscription, foreground and reconnect are reasons to
+            // check for missed changes, not reasons to reload the document.
+            void checkVersions();
+        }
     });
     try {
         const stored = JSON.parse(window.sessionStorage.getItem('admin-live-scroll'));

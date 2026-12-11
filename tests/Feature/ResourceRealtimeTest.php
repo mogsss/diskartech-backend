@@ -53,8 +53,12 @@ class ResourceRealtimeTest extends TestCase
             return $event->broadcastWith() === ['topic' => 'profile']
                 && array_map(fn ($c) => $c->name, $event->broadcastOn()) === ['private-application-updates.9'];
         });
+        $viewer = new User; $viewer->id = 9; $viewer->role = 'student';
+        $version = app(\App\Services\ResourceUpdateVersions::class)->snapshot($viewer)['profile'];
+        $this->assertNotSame('0', $version);
         Event::fake([ResourceChanged::class]); DB::beginTransaction(); $student->update(['isVerified' => false]); DB::rollBack();
         Event::assertNotDispatched(ResourceChanged::class);
+        $this->assertSame($version, app(\App\Services\ResourceUpdateVersions::class)->snapshot($viewer)['profile']);
     }
     public function test_disabled_feature_emits_no_job_or_profile_events(): void
     {
