@@ -301,9 +301,11 @@ class StudentController extends Controller
 
         if ($student->savedJobs()->where('job_id', $jobId)->exists()) {
             $student->savedJobs()->detach($jobId);
+            app(\App\Services\ResourceUpdates::class)->publish('profile', [(int) $request->user()->id]);
             return response()->json(['status' => 'success', 'message' => 'Job removed from saved items']);
         } else {
             $student->savedJobs()->attach($jobId);
+            app(\App\Services\ResourceUpdates::class)->publish('profile', [(int) $request->user()->id]);
             return response()->json(['status' => 'success', 'message' => 'Job saved successfully']);
         }
     }

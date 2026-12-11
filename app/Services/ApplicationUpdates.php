@@ -19,7 +19,7 @@ class ApplicationUpdates
             if ($recipients) event(new ApplicationChanged((int) $application->id, (int) $application->job_id, $recipients));
         } catch (\Throwable $error) {
             // A socket outage must not turn a committed hire into an API failure.
-            // Clients recover through the fallback poll and reconnect refresh.
+            // Clients reconcile on reconnect, foreground, or manual refresh.
             Log::warning('Application realtime delivery failed.', [
                 'application_id' => $application->id, 'exception_type' => get_class($error),
             ]);

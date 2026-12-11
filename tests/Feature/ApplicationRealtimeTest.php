@@ -17,6 +17,7 @@ class ApplicationRealtimeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Event::fake([\App\Events\NoticeChanged::class]);
         config(['database.default' => 'sqlite', 'database.connections.sqlite.url' => null,
             'database.connections.sqlite.database' => ':memory:', 'broadcasting.application_updates' => true,
             'broadcasting.default' => 'reverb', 'broadcasting.connections.reverb.key' => 'trial-key',

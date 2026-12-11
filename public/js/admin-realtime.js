@@ -1,10 +1,10 @@
 /* global Pusher */
 (() => {
     const subscribers = new Set();
-    let client, channel, retry, stopped = false;
+    let client, channel, retry, stopped = false, connectedOnce = false;
     const config = () => JSON.parse(document.getElementById('admin-realtime-config').textContent);
-    const notify = topic => subscribers.forEach(listener => {
-        if (!topic || listener.topics.includes(topic)) listener.refresh();
+    const notify = (topic, reason = 'change') => subscribers.forEach(listener => {
+        if (!topic || listener.topics.includes(topic)) listener.refresh({ topic, reason });
     });
     function connect() {
         if (stopped || client || !subscribers.size) return;
@@ -32,10 +32,11 @@
         });
         channel = client.subscribe('private-admin-updates');
         channel.bind('notice.changed', event => {
-            if (['reports', 'announcements'].includes(event?.topic)) notify(event.topic);
+            if (['reports', 'announcements', 'jobs', 'users', 'verification', 'applications', 'reviews'].includes(event?.topic)) notify(event.topic);
         });
         channel.bind('pusher:subscription_succeeded', () => {
-            clearTimeout(retry); notify(); // Reconcile anything missed while offline.
+            clearTimeout(retry); notify(undefined, connectedOnce ? 'reconnect' : 'initial');
+            connectedOnce = true;
         });
         channel.bind('pusher:subscription_error', () => {
             clearTimeout(retry);
@@ -54,10 +55,10 @@
             };
         },
     };
-    window.addEventListener('online', () => { notify(); client?.connect(); });
+    window.addEventListener('online', () => { notify(undefined, 'resume'); client?.connect(); });
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') { notify(); client?.connect(); }
+        if (document.visibilityState === 'visible') { notify(undefined, 'resume'); client?.connect(); }
     });
     window.addEventListener('pagehide', () => { clearTimeout(retry); client?.disconnect(); });
-    window.addEventListener('pageshow', event => { if (event.persisted) { client?.connect(); notify(); } });
+    window.addEventListener('pageshow', event => { if (event.persisted) { client?.connect(); notify(undefined, 'resume'); } });
 })();

@@ -6,6 +6,14 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <script id="admin-realtime-config" type="application/json">{!! json_encode([
         'enabled' => (bool) config('broadcasting.application_updates'),
+        'pageTopics' => match (true) {
+            request()->routeIs('admin.dashboard') => ['jobs', 'users', 'verification', 'applications', 'reviews', 'reports'],
+            request()->routeIs('admin.users', 'admin.verification') => ['users', 'verification'],
+            request()->routeIs('admin.job-moderation*') => ['jobs', 'users', 'applications'],
+            request()->routeIs('admin.reviews') => ['reviews', 'users'],
+            request()->routeIs('admin.reports') => ['reports'],
+            default => [],
+        },
         'key' => config('broadcasting.connections.reverb.key'),
         'host' => request()->getHost(), 'port' => request()->isSecure() ? 443 : request()->getPort(),
         'tls' => request()->isSecure(), 'auth' => route('admin.broadcasting.auth'), 'login' => route('admin.login'),
@@ -19,10 +27,14 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="{{ asset('js/vendor/pusher.min.js') }}"></script>
     <script defer src="{{ asset('js/admin-realtime.js') }}"></script>
+    <script defer src="{{ asset('js/admin-live-page.js') }}"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="bg-[#FDFBF7] min-h-screen text-slate-800 flex font-sans antialiased overflow-x-hidden" x-data="adminNotificationCenter()">
 
+    <div id="admin-live-update" hidden class="fixed bottom-5 right-5 z-[110] bg-slate-900 text-white rounded-xl px-5 py-3 shadow-lg" role="status">
+        New updates are available. <button type="button" id="admin-live-refresh" class="ml-3 font-bold underline">Refresh</button>
+    </div>
     <!-- Floating Real-Time Incident Toast Alert -->
     <div 
         x-show="toast.visible" 

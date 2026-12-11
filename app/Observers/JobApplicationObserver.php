@@ -11,10 +11,12 @@ class JobApplicationObserver implements ShouldHandleEventsAfterCommit
     public function saved(JobApplication $application): void
     {
         app(ApplicationUpdates::class)->publish($application);
+        app(\App\Services\NoticeUpdates::class)->publish('applications');
     }
 
     public function deleted(JobApplication $application): void
     {
         app(ApplicationUpdates::class)->publish($application);
+        app(\App\Services\NoticeUpdates::class)->publish('applications');
     }
 }

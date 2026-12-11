@@ -119,7 +119,7 @@ class InterviewCallController extends Controller
         });
 
         // Persist closure before contacting LiveKit. If the provider is unavailable,
-        // availability polling still disconnects both app clients and blocks new joins.
+        // application events notify clients and the API blocks new joins.
         $roomClosed = false;
         $key = trim((string) config('services.livekit.api_key'));
         $secret = trim((string) config('services.livekit.api_secret'));
@@ -131,7 +131,7 @@ class InterviewCallController extends Controller
                 $response = Http::withToken($adminToken)->timeout(8)->post('https://'.substr(rtrim($url, '/'), 6).'/twirp/livekit.RoomService/DeleteRoom', ['room' => $this->roomName($application)]);
                 $roomClosed = $response->successful() || ($response->status() === 404 && $response->json('code') === 'not_found');
             } catch (ConnectionException) {
-                // No token/secret/request logs; clients observe persisted closure on the next poll.
+                // No token/secret/request logs; clients reconcile persisted closure on events or reconnect.
             }
         }
         return response()->json([

@@ -22,6 +22,7 @@ class AccountDeletion
             $query->whereIn('job_id', $jobIds);
             if ($studentId) $query->orWhere('student_id', $studentId);
         });
+        $changedApplicationIds = (clone $applications)->whereIn('status', ['accepted', 'hired', 'pending', 'viewed', 'interview'])->pluck('id');
         (clone $applications)->whereIn('status', ['accepted', 'hired'])->update([
             'status' => 'terminated', 'terminated_at' => now(),
             'termination_reason' => $byAdmin
@@ -73,5 +74,15 @@ class AccountDeletion
             'registered_with_google' => false, 'isEmailVerified' => false,
             'otp_code' => null, 'otp_expires_at' => null,
         ])->save();
+        // Bulk anonymization bypasses model observers. Reconcile surviving peers
+        // only after the account transaction has committed successfully.
+        DB::afterCommit(function () use ($changedApplicationIds, $jobIds, $user) {
+            foreach (\App\Models\JobApplication::whereIn('id', $changedApplicationIds)->get() as $application) {
+                app(ApplicationUpdates::class)->publish($application);
+            }
+            if ($jobIds->isNotEmpty()) app(ResourceUpdates::class)->publish('jobs', [(int) $user->id], true);
+            app(NoticeUpdates::class)->publish('applications');
+            app(NoticeUpdates::class)->publish('jobs');
+        });
     }
 }
