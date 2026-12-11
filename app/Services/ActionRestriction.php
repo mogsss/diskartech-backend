@@ -18,7 +18,7 @@ class ActionRestriction
             default => 'this action',
         };
         $message = "This account is restricted from {$actionLabel}.";
-        if ($user->action_block_reason) $message .= ' Reason: '.$user->action_block_reason;
+        if ($user->action_block_reason) $message .= ' Due to: '.$user->action_block_reason;
 
         throw new HttpResponseException(response()->json([
             'status' => 'error',
