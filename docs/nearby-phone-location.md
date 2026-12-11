@@ -1,3 +1,19 @@
+# Current Nearby behavior
+
+Student Home uses GET `/student/nearby-jobs` and the saved profile coordinates.
+Both the active-job feed and new-job notification matching use the shared
+`Jobs::NEARBY_RADIUS_KM` value of 5 km. Previously the feed used 3 km while
+notifications used 5 km, so a 4 km alert could point to a job absent from Nearby.
+The feed returns every active job in range, ordered by distance, with no result cap.
+Closed jobs and jobs beyond 5 km remain excluded. Existing alerts are historical:
+a later job closure or a profile-location change can make a previously alerted
+job no longer eligible for the current feed.
+
+The optional POST coordinates route remains supported; Home does not use it.
+
+<details>
+<summary>Previous phone-location trial</summary>
+
 # Nearby phone-location trial
 
 Local branch: `trial/nearby-gps` in both existing frontend-websocket-trial and
@@ -39,3 +55,5 @@ address response cannot replace current-phone results.
 Expo Location and Android foreground location permissions are already present, so this
 trial changes no native dependencies or app config. Actual permission-dialog and GPS behavior
 on a physical phone still needs a user check after rollout.
+
+</details>

@@ -100,7 +100,7 @@ class JobController extends Controller
         });
 
         // Haversine Formula para sa 3-5km radius matching ng students -- spherical law of cosines—pang-compute rin ng geographic distance.
-        $radius = 5; // Hanggang 5km radius
+        $radius = Jobs::NEARBY_RADIUS_KM;
         $nearbyStudents = Student::selectRaw("id, user_id, student_name, latitude, longitude,
             (6371 * acos(cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude)))) AS distance", 
             [$employerLat, $employerLong, $employerLat])

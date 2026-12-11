@@ -339,7 +339,7 @@ class JobMatchingController extends Controller
         return $scores;
     }
 
-    // Kunin ang mga malalapit na trabaho batay sa location (3km radius) gamit ang Haversine Model Scope
+    // Use the same radius as new-job notification matching.
     public function getNearbyJobs(Request $request)
     {
         $request->validate([
@@ -364,7 +364,7 @@ class JobMatchingController extends Controller
             ], 422);
         }
 
-        $radius = 3;
+        $radius = Jobs::NEARBY_RADIUS_KM;
 
         $nearbyJobs = Jobs::with(['household.user', 'employer.user', 'user', 'applications'])
             ->withDistance($studentLat, $studentLong)

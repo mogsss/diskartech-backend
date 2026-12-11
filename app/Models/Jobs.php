@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Jobs extends Model
 {
+    // Keep the student feed and new-job notification matching on the same radius.
+    public const NEARBY_RADIUS_KM = 5;
+
     use HasFactory;
     use \App\Models\Concerns\HasWeeklySchedule;
 

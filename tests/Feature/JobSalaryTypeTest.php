@@ -121,6 +121,19 @@ class JobSalaryTypeTest extends TestCase
         ];
     }
 
+    public function test_new_job_alert_matching_includes_students_up_to_five_km(): void
+    {
+        $this->login('employer');
+        DB::table('students')->insert([
+            ['user_id' => 2, 'student_name' => 'Inside four km', 'latitude' => 13.076, 'longitude' => 121.49],
+            ['user_id' => 3, 'student_name' => 'Inside five km', 'latitude' => 13.084, 'longitude' => 121.49],
+            ['user_id' => 4, 'student_name' => 'Outside five km', 'latitude' => 13.086, 'longitude' => 121.49],
+        ]);
+        $response = $this->postJson('/api/jobs', $this->payload())->assertCreated()
+            ->assertJsonPath('matched_students_count', 2);
+        $this->assertEqualsCanonicalizing([2, 3], array_column($response->json('matched_students'), 'user_id'));
+    }
+
     #[DataProvider('rolesAndUnits')]
     public function test_create_read_and_change_rate_unit(string $role, string $unit): void
     {

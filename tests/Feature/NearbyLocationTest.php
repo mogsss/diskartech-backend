@@ -48,6 +48,20 @@ class NearbyLocationTest extends TestCase
         $this->assertDatabaseHas('students', ['id' => 1, 'latitude' => 13, 'longitude' => 121]);
         $this->assertDatabaseHas('students', ['id' => 2, 'latitude' => 12, 'longitude' => 120]);
     }
+    public function test_profile_feed_includes_all_active_jobs_between_three_and_five_km(): void
+    {
+        DB::table('available_jobs')->insert([
+            ['id' => 5, 'user_id' => 10, 'status' => 'active', 'latitude' => 13.036, 'longitude' => 121],
+            ['id' => 6, 'user_id' => 10, 'status' => 'active', 'latitude' => 13.044, 'longitude' => 121],
+            ['id' => 7, 'user_id' => 10, 'status' => 'active', 'latitude' => 13.046, 'longitude' => 121],
+            ['id' => 8, 'user_id' => 10, 'status' => 'closed', 'latitude' => 13.036, 'longitude' => 121],
+        ]);
+        $response = $this->getJson('/api/student/nearby-jobs')->assertOk()
+            ->assertJsonPath('location_source', 'profile')->assertJsonCount(3, 'jobs');
+        $this->assertSame([1, 5, 6], array_column($response->json('jobs'), 'id'));
+        $this->assertGreaterThan(3, $response->json('jobs.1.distance'));
+        $this->assertLessThanOrEqual(5, $response->json('jobs.2.distance'));
+    }
     public function test_invalid_or_partial_coordinates_are_rejected(): void
     {
         foreach ([['latitude' => 91, 'longitude' => 121], ['latitude' => 14, 'longitude' => -181], ['latitude' => 'bad', 'longitude' => 121], ['latitude' => 14], ['longitude' => 121], ['latitude' => null, 'longitude' => null]] as $payload) {
