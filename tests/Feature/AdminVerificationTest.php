@@ -36,6 +36,11 @@ class AdminVerificationTest extends TestCase
                 } as $field) $table->boolean($field)->nullable();
             });
         }
+        Schema::create('available_jobs', function (Blueprint $t) { $t->id(); $t->string('title')->nullable(); });
+        Schema::create('reports', function (Blueprint $t) {
+            $t->id(); $t->integer('reporter_id'); $t->integer('job_id')->nullable();
+            $t->string('subject')->nullable(); $t->string('report_type'); $t->string('status'); $t->timestamps();
+        });
         $admin = new Admin; $admin->id = 1; $admin->name = 'Test Administrator';
         $this->actingAs($admin, 'admin');
     }
@@ -275,4 +280,48 @@ class AdminVerificationTest extends TestCase
         $this->post('/admin/verification/retry-analysis/'.$id, ['role' => 'employer', 'document' => 'valid_id'])->assertSessionHas('error');
         Queue::assertNothingPushed();
     }
+    public function test_admin_bell_includes_complete_pending_accounts_for_all_roles_and_preserves_report_counts(): void
+    {
+        $pending = [];
+        foreach (['student', 'employer', 'household'] as $role) {
+            $pending[] = $this->account($role);
+            $this->account($role, ['isVerified' => true]);
+            $this->account($role, ['rejection_reason' => 'Invalid document']);
+            $this->account($role, [$role === 'student' ? 'coe' : 'valid_id_path' => null]);
+        }
+        $this->account('student', [], false);
+        DB::table('reports')->insert([
+            ['reporter_id' => $pending[0], 'subject' => 'Open incident', 'report_type' => 'other', 'status' => 'pending', 'created_at' => now()],
+            ['reporter_id' => $pending[0], 'subject' => 'Resolved incident', 'report_type' => 'other', 'status' => 'resolved', 'created_at' => now()],
+        ]);
+        $response = $this->getJson('/admin/notifications/poll')->assertOk()
+            ->assertJsonPath('pending_count', 1)->assertJsonPath('verification_count', 3)
+            ->assertJsonPath('notification_count', 4)->assertJsonCount(4, 'items');
+        $this->assertEqualsCanonicalizing($pending, array_column($response->json('verifications'), 'id'));
+        foreach ($response->json('verifications') as $item) {
+            $this->assertStringContainsString('/admin/verification?', $item['url']);
+            $this->assertStringContainsString('status=pending', $item['url']);
+            $this->assertSame('Verification for approval', $item['title']);
+        }
+        $this->assertStringNotContainsString('school.jpg', $response->getContent());
+        $this->assertStringNotContainsString('valid-id.jpg', $response->getContent());
+        $this->post('/admin/verification/approve/'.$pending[0], ['role' => 'student'])->assertRedirect();
+        $this->getJson('/admin/notifications/poll')->assertOk()->assertJsonPath('verification_count', 2)->assertJsonPath('notification_count', 3);
+    }
+
+    public function test_admin_bell_counts_the_entire_queue_and_lists_recent_submissions_first(): void
+    {
+        for ($i = 0; $i < 9; $i++) $this->account('student');
+        $newest = $this->account('employer');
+        DB::table('employers')->where('user_id', $newest)->update(['updated_at' => '2026-12-11 15:00:00']);
+        $response = $this->getJson('/admin/notifications/poll')->assertOk()
+            ->assertJsonPath('verification_count', 10)->assertJsonPath('notification_count', 10)
+            ->assertJsonCount(6, 'verifications')->assertJsonPath('verifications.0.id', $newest);
+        $version = $response->json('verifications.0.version');
+        DB::table('employers')->where('user_id', $newest)->update(['hirer_name' => 'New display name']);
+        $this->getJson('/admin/notifications/poll')->assertOk()->assertJsonPath('verifications.0.version', $version);
+        DB::table('employers')->where('user_id', $newest)->update(['valid_id_path' => 'replacement.jpg']);
+        $this->assertNotSame($version, $this->getJson('/admin/notifications/poll')->assertOk()->json('verifications.0.version'));
+    }
+
 }

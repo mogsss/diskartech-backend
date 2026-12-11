@@ -211,7 +211,7 @@ class ReportController extends Controller
     }
 
     /**
-     * Poll recent reports for real-time admin notification bell & toast alert.
+     * Fetch the admin bell snapshot on entry, resource events and reconnect.
      */
     public function pollNotifications(Request $request)
     {
@@ -247,12 +247,47 @@ class ReportController extends Controller
             });
 
         $latestId = Report::max('id') ?? 0;
+        $verificationQuery = \App\Support\VerificationQueue::filterStatus(
+            User::whereIn('role', array_keys(\App\Support\VerificationQueue::PROFILES)), 'pending');
+        $verificationCount = (clone $verificationQuery)->count();
+        $verifications = (clone $verificationQuery)
+            ->with(['studentProfile', 'employerProfile', 'householdProfile'])
+            ->orderByRaw("COALESCE(CASE users.role
+                WHEN 'student' THEN (SELECT MAX(updated_at) FROM students WHERE students.user_id = users.id)
+                WHEN 'employer' THEN (SELECT MAX(updated_at) FROM employers WHERE employers.user_id = users.id)
+                WHEN 'household' THEN (SELECT MAX(updated_at) FROM households WHERE households.user_id = users.id)
+                END, users.created_at) DESC")
+            ->orderByDesc('users.id')->limit(6)->get()->map(function ($user) {
+                [$relation, $name, , $documents] = \App\Support\VerificationQueue::PROFILES[$user->role];
+                $profile = $user->$relation;
+                $date = $profile->updated_at ?? $user->created_at;
+                return [
+                    'key' => 'verification:'.$user->id, 'kind' => 'verification',
+                    'id' => $user->id, 'title' => 'Verification for approval',
+                    'name' => $profile->$name ?: ($user->role === 'employer' ? $profile->employer_name : null) ?: $user->email, 'detail' => ucfirst($user->role).' account',
+                    'url' => route('admin.verification', ['status' => 'pending', 'role' => $user->role, 'search' => $user->email]),
+                    'created_at_human' => $date?->diffForHumans() ?? 'just now',
+                    'timestamp' => $date?->timestamp ?? 0,
+                    // Detect newly submitted/replaced documents without exposing file paths.
+                    'version' => hash('sha256', json_encode(array_map(fn ($field) => $profile->$field, $documents))),
+                ];
+            });
+        $items = $recentReports->map(fn ($report) => [
+            'key' => 'report:'.$report['id'], 'kind' => 'report', 'id' => $report['id'],
+            'title' => $report['subject'], 'name' => $report['reporter_name'], 'detail' => 'Incident report',
+            'url' => route('admin.reports', ['search' => $report['id']]),
+            'created_at_human' => $report['created_at_human'], 'timestamp' => $report['timestamp'],
+        ])->concat($verifications)->sortByDesc('timestamp')->take(8)->values();
 
         return response()->json([
             'status' => 'success',
             'pending_count' => $pendingCount,
+            'verification_count' => $verificationCount,
+            'notification_count' => $pendingCount + $verificationCount,
+            'verifications' => $verifications->values(),
+            'items' => $items,
             'latest_id' => $latestId,
             'reports' => $recentReports,
-        ]);
+        ])->header('Cache-Control', 'no-store, private');
     }
 }

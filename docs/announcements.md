@@ -37,3 +37,23 @@ through the production proxy path. No live announcement is published by the chec
 disable sockets, set APPLICATION_REALTIME_ENABLED=false; saved records remain available
 on entry/foreground/manual refresh. Rollbacks must keep the additive tables while published
 records or jobs are still needed. Do not run the migration down against production.
+
+
+## Verification approvals in the admin bell
+
+The shared bell snapshot now includes incident reports and complete pending verification
+requests for students, employers and households. It reuses the Verification page's
+status/document rules; incomplete, approved and rejected accounts do not contribute.
+The bell shows their combined pending count; report navigation badges retain report-only
+counts. Entries link to the Verification page filtered by role and email, and disappear
+from the pending queue after approval or rejection. Counts cover the full queue; the
+bell shows a bounded recent list with links to both full queues.
+
+The bell subscribes to `reports`, `verification` and `users` events. There is no recurring
+polling timer. The route name `/admin/notifications/poll` remains for compatibility but
+is fetched only on initial entry, events and reconnect/foreground. Document fingerprints
+avoid replaying the same verification popup for name edits or AI progress updates. A
+per-admin, per-tab sessionStorage baseline retains this behavior across event-driven
+page reloads. No baseline on the first visit means existing requests appear in the
+bell without replaying a backlog of desktop popups. Browser desktop notifications
+still require the existing permission setting. No new database table is needed.

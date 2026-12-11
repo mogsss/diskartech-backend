@@ -17,10 +17,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Schema\Blueprint;
 Schema::create('users', function (Blueprint $t) { $t->id(); $t->string('role'); $t->string('email'); $t->string('password'); $t->timestamps(); });
 Schema::create('personal_access_tokens', function (Blueprint $t) { $t->id(); $t->morphs('tokenable'); $t->string('name'); $t->string('token', 64)->unique(); $t->text('abilities')->nullable(); $t->timestamp('last_used_at')->nullable(); $t->timestamp('expires_at')->nullable(); $t->timestamps(); });
-Schema::create('students', function (Blueprint $t) { $t->id(); $t->integer('user_id'); $t->boolean('isVerified')->default(false); $t->timestamps(); });
+Schema::create('students', function (Blueprint $t) { $t->id(); $t->integer('user_id'); $t->string('student_name')->nullable(); $t->boolean('isVerified')->default(false); $t->string('rejection_reason')->nullable(); $t->string('school_id')->nullable(); $t->string('coe')->nullable(); $t->string('student_resume')->nullable(); $t->timestamps(); });
 Schema::create('available_jobs', function (Blueprint $t) { $t->id(); $t->integer('user_id'); $t->string('title')->nullable(); $t->timestamps(); });
-Schema::create('employers', function (Blueprint $t) { $t->id(); $t->integer('user_id'); $t->string('company_name')->nullable(); });
-Schema::create('households', function (Blueprint $t) { $t->id(); $t->integer('user_id'); $t->string('household_name')->nullable(); });
+Schema::create('employers', function (Blueprint $t) { $t->id(); $t->integer('user_id'); $t->string('company_name')->nullable(); $t->string('employer_name')->nullable(); $t->string('hirer_name')->nullable(); $t->boolean('isVerified')->default(false); $t->string('rejection_reason')->nullable(); $t->string('valid_id_path')->nullable(); $t->string('employer_certificate_path')->nullable(); $t->timestamps(); });
+Schema::create('households', function (Blueprint $t) { $t->id(); $t->integer('user_id'); $t->string('household_name')->nullable(); $t->boolean('isVerified')->default(false); $t->string('rejection_reason')->nullable(); $t->string('valid_id_path')->nullable(); $t->timestamps(); });
 Schema::create('reports', function (Blueprint $t) {
     $t->id(); $t->integer('reporter_id'); $t->integer('reported_user_id')->nullable(); $t->integer('job_id')->nullable();
     $t->string('report_type'); $t->string('subject'); $t->text('description')->nullable(); $t->string('status')->default('pending'); $t->timestamps();

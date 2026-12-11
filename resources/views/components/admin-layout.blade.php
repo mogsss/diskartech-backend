@@ -6,6 +6,9 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <script id="admin-realtime-config" type="application/json">{!! json_encode([
         'enabled' => (bool) config('broadcasting.application_updates'),
+        'adminId' => auth('admin')->id(),
+        'notificationsUrl' => route('admin.notifications.poll'),
+        'reportsUrl' => route('admin.reports'),
         'pageTopics' => match (true) {
             request()->routeIs('admin.dashboard') => ['jobs', 'users', 'verification', 'applications', 'reviews', 'reports'],
             request()->routeIs('admin.users', 'admin.verification') => ['users', 'verification'],
@@ -28,6 +31,7 @@
     <script defer src="{{ asset('js/vendor/pusher.min.js') }}"></script>
     <script defer src="{{ asset('js/admin-realtime.js') }}"></script>
     <script defer src="{{ asset('js/admin-live-page.js') }}"></script>
+    <script defer src="{{ asset('js/admin-notification-center.js') }}"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body class="bg-[#FDFBF7] min-h-screen text-slate-800 flex font-sans antialiased overflow-x-hidden" x-data="adminNotificationCenter()">
@@ -52,16 +56,16 @@
         </div>
         <div class="flex-1 min-w-0">
             <div class="flex items-center justify-between">
-                <h4 class="text-xs font-bold tracking-wide uppercase text-red-400">New Incident Report Filed</h4>
+                <h4 class="text-xs font-bold tracking-wide uppercase text-red-400" x-text="toast.kind === 'verification' ? 'Verification for approval' : 'New Incident Report Filed'"></h4>
                 <button @click="toast.visible = false" class="text-slate-400 hover:text-white">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
             <p class="text-sm font-semibold text-white mt-0.5 truncate" x-text="toast.subject"></p>
-            <p class="text-xs text-slate-300 mt-0.5 truncate" x-text="'Reported by ' + toast.reporter + (toast.job ? ' · ' + toast.job : '')"></p>
+            <p class="text-xs text-slate-300 mt-0.5 truncate" x-text="(toast.kind === 'verification' ? 'Submitted by ' : 'Reported by ') + toast.reporter + (toast.job ? ' · ' + toast.job : '')"></p>
             <div class="mt-2.5 flex items-center space-x-2">
-                <a :href="'{{ route('admin.reports') }}?search=' + toast.reportId" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg transition">
-                    Review Incident
+                <a :href="toast.url" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg transition">
+                    <span x-text="toast.kind === 'verification' ? 'Review user' : 'Review Incident'"></span>
                 </a>
                 <button @click="toast.visible = false" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg transition">
                     Dismiss
@@ -272,14 +276,14 @@
                     <button 
                         @click="openNotifications = !openNotifications"
                         class="w-9 h-9 sm:w-10 sm:h-10 bg-[#F2EDE4] rounded-full flex items-center justify-center text-slate-600 hover:bg-stone-200 transition relative"
-                        title="Incident & Moderation Alerts"
+                        title="Admin notifications" aria-label="Admin notifications" :aria-expanded="openNotifications"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
                         <span 
-                            x-show="pendingCount > 0" 
+                            x-show="notificationCount > 0"
                             x-cloak
                             class="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-black w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center border-2 border-[#FDFBF7] shadow-sm animate-pulse"
-                            x-text="pendingCount > 99 ? '99+' : pendingCount"
+                            x-text="notificationCount > 99 ? '99+' : notificationCount"
                         ></span>
                     </button>
 
@@ -297,51 +301,54 @@
                     >
                         <div class="px-4 pb-2.5 border-b border-stone-100 flex items-center justify-between">
                             <div>
-                                <h4 class="text-xs font-bold text-slate-900">Incident Alerts</h4>
-                                <p class="text-[11px] text-slate-400">Reports requiring safety review</p>
+                                <h4 class="text-xs font-bold text-slate-900">Notifications</h4>
+                                <p class="text-[11px] text-slate-400">Verifications and reports requiring review</p>
                             </div>
                             <div class="flex items-center space-x-1.5">
                                 <span 
                                     class="text-[11px] font-bold px-2 py-0.5 rounded-full"
-                                    :class="pendingCount > 0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600'"
-                                    x-text="pendingCount > 0 ? pendingCount + ' Pending' : 'All Clear'"
+                                    :class="notificationCount > 0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600'"
+                                    x-text="notificationCount > 0 ? notificationCount + ' Pending' : 'All Clear'"
                                 ></span>
                             </div>
                         </div>
 
                         <!-- Notification Items Container -->
                         <div class="max-h-80 overflow-y-auto divide-y border-stone-100">
-                            <template x-if="recentReports.length === 0">
+                            <template x-if="notificationItems.length === 0">
                                 <div class="py-8 text-center text-slate-400 px-4">
                                     <svg class="w-8 h-8 mx-auto text-emerald-500 mb-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                                    <p class="text-xs font-bold text-slate-800">No pending reports</p>
-                                    <p class="text-[11px] text-slate-400 mt-0.5">All community safety reports have been moderated.</p>
+                                    <p class="text-xs font-bold text-slate-800">Nothing pending</p>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">No verification approvals or safety reports need review.</p>
                                 </div>
                             </template>
 
-                            <template x-for="report in recentReports" :key="report.id">
-                                <a :href="'{{ route('admin.reports') }}?search=' + report.id" class="p-3.5 hover:bg-red-50/50 transition flex items-start space-x-3 block">
-                                    <div class="w-8 h-8 rounded-xl bg-red-100 text-red-600 flex items-center justify-center flex-shrink-0 text-xs font-bold">
-                                        🚨
+                            <template x-for="item in notificationItems" :key="item.key">
+                                <a :href="item.url" class="p-3.5 hover:bg-red-50/50 transition flex items-start space-x-3 block">
+                                    <div class="w-8 h-8 rounded-xl bg-red-100 text-red-600 flex items-center justify-center flex-shrink-0">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="item.kind === 'verification' ? 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z' : 'M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z'"></path></svg>
                                     </div>
                                     <div class="flex-1 min-w-0">
                                         <div class="flex items-center justify-between">
-                                            <p class="text-xs font-bold text-slate-900 truncate" x-text="report.subject"></p>
-                                            <span class="text-[10px] text-slate-400" x-text="report.created_at_human"></span>
+                                            <p class="text-xs font-bold text-slate-900 truncate" x-text="item.title"></p>
+                                            <span class="text-[10px] text-slate-400" x-text="item.created_at_human"></span>
                                         </div>
                                         <p class="text-[11px] text-slate-500 truncate mt-0.5">
-                                             By <span class="font-semibold text-slate-700" x-text="report.reporter_name"></span>
-                                            <template x-if="report.job_title">
-                                                <span>· <span x-text="report.job_title"></span></span>
-                                            </template>
+                                             <span class="font-semibold text-slate-700" x-text="item.name"></span>
+                                            <span class="block text-[10px] mt-1" x-text="item.detail"></span>
                                         </p>
                                     </div>
                                 </a>
                             </template>
                         </div>
+                        <div class="border-t border-stone-100 px-4 pt-3 mt-2 flex items-center justify-between gap-3 text-[11px] font-bold text-red-700">
+                            <a href="{{ route('admin.verification', ['status' => 'pending']) }}">Approvals (<span x-text="verificationCount"></span>)</a>
+                            <a href="{{ route('admin.reports') }}">Reports (<span x-text="pendingCount"></span>)</a>
+                        </div>
                     </div>
                 </div>
 
+                <div class="sr-only" aria-live="polite" x-text="verificationCount + ' users awaiting verification approval'"></div>
                 <a href="{{ route('admin.account') }}" aria-label="Open your admin account" title="{{ auth('admin')->user()?->name ?: 'Admin account' }}" class="w-9 h-9 sm:w-10 sm:h-10 bg-slate-900 text-white rounded-full flex items-center justify-center font-bold text-xs tracking-wider flex-shrink-0 hover:bg-red-700 transition">
                     {{ mb_strtoupper(mb_substr(auth('admin')->user()?->name ?: 'Admin', 0, 1)) }}
                 </a>
@@ -395,133 +402,6 @@
         </nav>
     </div>
 
-    <!-- Alpine.js Real-time Admin Notification Engine -->
-    <script>
-        function adminNotificationCenter() {
-            return {
-                sidebarOpen: false,
-                openNotifications: false,
-                pendingCount: 0,
-                recentReports: [],
-                lastKnownLatestId: null,
-                toast: {
-                    visible: false,
-                    subject: '',
-                    reporter: '',
-                    job: '',
-                    reportId: null,
-                },
 
-                init() {
-                    this.poll();
-                    this.stopRealtime = window.adminRealtime.subscribe(['reports'], () => this.poll());
-                },
-
-                destroy() { this.stopRealtime?.(); },
-
-                async poll() {
-                    if (this.refreshing) { this.refreshAgain = true; return; }
-                    this.refreshing = true;
-                    try {
-                        const res = await fetch("{{ route('admin.notifications.poll') }}", {
-                            headers: {
-                                'Accept': 'application/json',
-                                'X-Requested-With': 'XMLHttpRequest'
-                            }
-                        });
-
-                        if (!res.ok) return;
-                        const data = await res.json();
-
-                        if (data.status === 'success') {
-                            this.pendingCount = data.pending_count || 0;
-                            this.recentReports = data.reports || [];
-
-                            // Check if a new report was created since last poll
-                            if (this.lastKnownLatestId !== null && data.latest_id > this.lastKnownLatestId) {
-                                const newReport = this.recentReports[0];
-                                if (newReport) {
-                                    this.triggerAlert(newReport);
-                                }
-                            }
-
-                            this.lastKnownLatestId = data.latest_id;
-                        }
-                    } catch (e) {
-                        // Silent fail on network hiccups
-                    } finally {
-                        this.refreshing = false;
-                        if (this.refreshAgain) { this.refreshAgain = false; this.poll(); }
-                    }
-                },
-
-                triggerAlert(report) {
-                    // Show floating in-app toast
-                    this.toast = {
-                        visible: true,
-                        subject: report.subject,
-                        reporter: report.reporter_name,
-                        job: report.job_title,
-                        reportId: report.id,
-                    };
-
-                    // Auto-hide toast after 8 seconds
-                    setTimeout(() => {
-                        this.toast.visible = false;
-                    }, 8000);
-
-                    // Play subtle audio chime
-                    this.playChime();
-
-                    // Trigger browser desktop notification if permitted
-                    if ("Notification" in window && Notification.permission === "granted") {
-                        try {
-                            new Notification("🚨 New Incident Report Filed", {
-                                body: report.subject + " reported by " + report.reporter_name,
-                            });
-                        } catch (err) {}
-                    }
-                },
-
-                playChime() {
-                    try {
-                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                        if (!AudioCtx) return;
-                        const ctx = new AudioCtx();
-                        const now = ctx.currentTime;
-                        
-                        const osc = ctx.createOscillator();
-                        const gain = ctx.createGain();
-
-                        osc.type = 'sine';
-                        osc.frequency.setValueAtTime(587.33, now); // D5
-                        osc.frequency.setValueAtTime(880.00, now + 0.12); // A5
-
-                        gain.gain.setValueAtTime(0.2, now);
-                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-
-                        osc.connect(gain);
-                        gain.connect(ctx.destination);
-                        osc.start(now);
-                        osc.stop(now + 0.55);
-                    } catch (e) {}
-                },
-
-                requestDesktopNotifications() {
-                    if ("Notification" in window) {
-                        Notification.requestPermission().then((permission) => {
-                            if (permission === 'granted') {
-                                alert('Desktop notifications enabled! You will now receive desktop popups for critical reports even when on another tab.');
-                            } else {
-                                alert('Notification permission was not granted.');
-                            }
-                        });
-                    } else {
-                        alert('Your browser does not support desktop notifications.');
-                    }
-                }
-            };
-        }
-    </script>
 </body>
 </html>
