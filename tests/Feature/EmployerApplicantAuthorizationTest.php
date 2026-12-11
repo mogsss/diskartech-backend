@@ -76,8 +76,9 @@ class EmployerApplicantAuthorizationTest extends TestCase
         $this->getJson('/api/employer/jobs/'.$job.'/applicants')->assertOk()->assertJsonCount(1, 'applicants')->assertJsonPath('applicants.0.id', $application)
             ->assertHeader('Cache-Control', 'no-store, private');
         $this->assertDatabaseHas('job_applications', ['id' => $application, 'status' => 'pending']);
-        $this->getJson('/api/employer/applications/'.$application)->assertOk()->assertJsonPath('application.status', 'viewed')->assertJsonPath('application.job.user_id', $user)
+        $this->getJson('/api/employer/applications/'.$application)->assertOk()->assertJsonPath('application.status', 'viewed')->assertJsonPath('application.job.user_id', $user)->assertJsonPath('status_changed', true)
             ->assertHeader('Cache-Control', 'no-store, private');
+        $this->getJson('/api/employer/applications/'.$application)->assertOk()->assertJsonPath('application.status', 'viewed')->assertJsonPath('status_changed', false);
         foreach ([200, 201, 202, 203] as $other) {
             if ($other !== $application) $this->assertDatabaseHas('job_applications', ['id' => $other, 'status' => 'pending', 'updated_at' => null]);
         }
@@ -153,7 +154,7 @@ class EmployerApplicantAuthorizationTest extends TestCase
         $this->login(1);
         foreach (['viewed', 'accepted', 'interview', 'completed', 'terminated', 'rejected', 'cancelled'] as $status) {
             DB::table('job_applications')->where('id', 200)->update(['status' => $status, 'updated_at' => null]);
-            $this->getJson('/api/employer/applications/200')->assertOk()->assertJsonPath('application.status', $status);
+            $this->getJson('/api/employer/applications/200')->assertOk()->assertJsonPath('application.status', $status)->assertJsonPath('status_changed', false);
             $this->assertDatabaseHas('job_applications', ['id' => 200, 'status' => $status, 'updated_at' => null]);
         }
     }
@@ -168,7 +169,7 @@ class EmployerApplicantAuthorizationTest extends TestCase
                 DB::table('job_applications')->where('id', 200)->update(['status' => 'accepted']);
             }
         });
-        $this->getJson('/api/employer/applications/200')->assertOk()->assertJsonPath('application.status', 'accepted');
+        $this->getJson('/api/employer/applications/200')->assertOk()->assertJsonPath('application.status', 'accepted')->assertJsonPath('status_changed', false);
         $this->assertTrue($changed);
         $this->assertDatabaseHas('job_applications', ['id' => 200, 'status' => 'accepted']);
     }

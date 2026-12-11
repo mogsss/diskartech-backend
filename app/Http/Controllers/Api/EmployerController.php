@@ -126,17 +126,19 @@ class EmployerController extends Controller
                 'message' => 'Application not found'
             ], 404);
         }
+        $statusChanged = false;
         if ($application->status === 'pending') {
             // Do not overwrite a hiring decision made while the details were loading.
-            $this->applicationsFor($userId)->whereKey($applicationId)->where('status', 'pending')->update(['status' => 'viewed']);
+            $statusChanged = $this->applicationsFor($userId)->whereKey($applicationId)->where('status', 'pending')->update(['status' => 'viewed']) > 0;
             $application = $query->first();
             abort_unless($application, 404, 'Application not found');
-            app(\App\Services\ApplicationUpdates::class)->publish($application);
+            if ($statusChanged) app(\App\Services\ApplicationUpdates::class)->publish($application);
         }
 
         return response()->json([
             'status' => 'success',
-            'application' => $application
+            'application' => $application,
+            'status_changed' => $statusChanged,
         ])->header('Cache-Control', 'no-store, private');
     }
 
