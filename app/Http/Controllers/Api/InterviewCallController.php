@@ -118,6 +118,8 @@ class InterviewCallController extends Controller
             return $application;
         });
 
+        app(\App\Services\ApplicationUpdates::class)->publish($application);
+
         // Persist closure before contacting LiveKit. If the provider is unavailable,
         // application events notify clients and the API blocks new joins.
         $roomClosed = false;

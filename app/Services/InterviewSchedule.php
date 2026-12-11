@@ -30,6 +30,16 @@ class InterviewSchedule
         // Jobs without an interview retain their existing hiring flow.
         if ($application->status !== 'interview' && !$application->interview_date && !$application->interview_time) return;
         if (in_array($application->status, ['accepted', 'hired'], true)) return;
+        if ($application->status === 'interview' && $application->interview_type === 'online') {
+            if (!$application->interview_ended_at) {
+                throw ValidationException::withMessages(['interview_ended_at' => 'End the online interview before hiring this applicant.']);
+            }
+            $unlockAt = CarbonImmutable::instance($application->interview_ended_at)->addSeconds(60);
+            if (now()->lessThan($unlockAt)) {
+                throw ValidationException::withMessages(['interview_ended_at' => 'Wait 60 seconds after the interview ends before hiring this applicant.']);
+            }
+            return;
+        }
         $start = self::startsAt($application);
         if (!$start) {
             throw ValidationException::withMessages(['interview_time' => 'Set a valid interview date and time before hiring this applicant.']);
